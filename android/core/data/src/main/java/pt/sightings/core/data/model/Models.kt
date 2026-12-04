@@ -59,3 +59,22 @@ data class User(
 data class Session(val token: String, val userId: Long, val username: String)
 
 data class NetworkStatus(val isOnline: Boolean, val isMetered: Boolean)
+
+data class Engagement(
+    val commentCount: Int,
+    val likeCount: Int,
+    val ratingCount: Int,
+    val ratingAvg: Double,
+    /** null for visitors, or if this user hasn't rated. */
+    val myRating: Int?,
+    /** null for visitors. */
+    val likedByMe: Boolean?,
+)
+
+data class Comment(
+    val id: Long,
+    val authorId: Long,
+    val authorUsername: String,
+    val text: String,
+    val createdAtMillis: Long,
+)

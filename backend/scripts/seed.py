@@ -98,9 +98,30 @@ def main() -> None:
         sighting_id = response.json()["id"]
         for _ in range(random.randint(0, 25)):
             api.post(f"/api/sightings/{sighting_id}/views")
+        engage(api, auth, sighting_id, author)
         print(f"sighting {title}")
 
     print(f"\nDone. Every demo user's password is '{PASSWORD}'.")
+
+
+COMMENTS = ["Great find!", "Where exactly was this?", "Beautiful light in this one.",
+            "I saw one of these last week too.", "Lovely photo!", "Didn't know these lived around here."]
+
+
+def engage(api: httpx.Client, auth, sighting_id: int, author: str) -> None:
+    """Other demo users rate, like and comment, so sorting by rating/interactions has data.
+    Skipped quietly if engagement-service isn't running."""
+    others = [name for name, _, _ in USERS if name != author]
+    for username in random.sample(others, k=random.randint(1, len(others))):
+        response = api.put(f"/api/engagement/sightings/{sighting_id}/rating",
+                           json={"stars": random.choice([3, 4, 4, 5, 5])}, headers=auth(username))
+        if response.status_code == 503:
+            return
+        if random.random() < 0.6:
+            api.put(f"/api/engagement/sightings/{sighting_id}/like", headers=auth(username))
+        if random.random() < 0.4:
+            api.post(f"/api/engagement/sightings/{sighting_id}/comments",
+                     json={"text": random.choice(COMMENTS)}, headers=auth(username))
 
 
 if __name__ == "__main__":

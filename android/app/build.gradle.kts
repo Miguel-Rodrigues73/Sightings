@@ -46,6 +46,7 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":feature:auth"))
     implementation(project(":feature:feed"))
+    implementation(project(":feature:sighting"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

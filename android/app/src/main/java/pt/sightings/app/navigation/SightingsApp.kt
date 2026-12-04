@@ -32,13 +32,14 @@ import pt.sightings.app.AppContainer
 import pt.sightings.app.R
 import pt.sightings.app.ui.CapturePlaceholder
 import pt.sightings.app.ui.ProfilePlaceholder
-import pt.sightings.app.ui.SightingPlaceholder
 import pt.sightings.feature.auth.LoginRoute
 import pt.sightings.feature.auth.LoginViewModel
 import pt.sightings.feature.auth.RegisterRoute
 import pt.sightings.feature.auth.RegisterViewModel
 import pt.sightings.feature.feed.FeedRoute
 import pt.sightings.feature.feed.FeedViewModel
+import pt.sightings.feature.sighting.SightingDetailRoute
+import pt.sightings.feature.sighting.SightingDetailViewModel
 
 // Type-safe routes: arguments are checked by the compiler instead of parsed from strings.
 @Serializable data object FeedDestination
@@ -113,10 +114,20 @@ fun SightingsApp(container: AppContainer) {
                 )
             }
             composable<SightingDestination> { entry ->
-                SightingPlaceholder(
-                    id = entry.toRoute<SightingDestination>().id,
-                    repository = container.sightingRepository,
+                val id = entry.toRoute<SightingDestination>().id
+                SightingDetailRoute(
+                    viewModel = viewModel(
+                        factory = SightingDetailViewModel.factory(
+                            sightingId = id,
+                            sightings = container.sightingRepository,
+                            engagement = container.engagementRepository,
+                            session = container.authRepository.session,
+                            networkStatus = container.connectivity.status,
+                        ),
+                    ),
                     onBack = { navController.navigateUp() },
+                    onLoginRequired = { navController.navigate(LoginDestination) },
+                    onAuthorClick = { /* user profiles arrive in step 3 */ },
                 )
             }
             composable<CaptureDestination> {

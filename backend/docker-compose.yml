@@ -2,7 +2,7 @@
 # Gateway: http://localhost:8080   (Android emulator: http://10.0.2.2:8080)
 #
 # One service = one API container + one database container (database-per-service).
-# The remaining services (engagement, lists, messages, notifications, stats) are added
+# The remaining services (lists, messages, notifications, stats) are added
 # as they are built; the gateway already routes to them and answers 503 until they exist.
 
 name: sightings
@@ -12,7 +12,7 @@ x-service-env: &service-env
   INTERNAL_TOKEN: ${INTERNAL_TOKEN:?copy .env.example to .env}
   USERS_URL: http://users:8000
   SIGHTINGS_URL: http://sightings:8000
-  ENGAGEMENT_URL: ${ENGAGEMENT_URL:-}
+  ENGAGEMENT_URL: http://engagement:8000
   NOTIFICATIONS_URL: ${NOTIFICATIONS_URL:-}
 
 x-postgres: &postgres
@@ -89,7 +89,36 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # --- engagement-service ----------------------------------------------------------------
+  engagement-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_USER: engagement
+      POSTGRES_DB: engagement
+    volumes:
+      - engagement-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U engagement -d engagement"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  engagement:
+    build:
+      context: .
+      dockerfile: services/engagement/Dockerfile
+    environment:
+      <<: *service-env
+      SERVICE_NAME: engagement
+      DATABASE_URL: postgresql+psycopg://engagement:${DB_PASSWORD}@engagement-db:5432/engagement
+    depends_on:
+      engagement-db:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   users-db-data:
   sightings-db-data:
   sightings-media:
+  engagement-db-data:

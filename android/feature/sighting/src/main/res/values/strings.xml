@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cd_back">Back</string>
+    <string name="cd_share">Share</string>
+    <string name="cd_like">Like</string>
+    <string name="cd_unlike">Remove like</string>
+    <string name="cd_delete_comment">Delete comment</string>
+    <string name="cd_send_comment">Send comment</string>
+
+    <string name="detail_not_found">This sighting was deleted.</string>
+    <string name="detail_not_cached">This sighting isn\'t saved on this device. Connect to the internet to open it.</string>
+    <string name="detail_reduced_quality">Reduced photo quality on mobile data</string>
+
+    <string name="rating_none">No ratings yet</string>
+    <string name="rating_own">This is your sighting</string>
+    <string name="rating_yours">You rated it %1$d★ · tap the same star again to clear</string>
+
+    <string name="field_data_title">Field data</string>
+    <string name="field_data_imported">Imported from the gallery: no sensor data was recorded.</string>
+    <string name="field_taken">Taken</string>
+    <string name="field_location">Location</string>
+    <string name="field_heading">Facing</string>
+    <string name="field_light">Light</string>
+    <string name="field_pressure">Air pressure</string>
+    <string name="heading_value">%1$d° (%2$s)</string>
+    <string name="action_open_map">Map</string>
+
+    <string name="comments_title">Comments (%1$d)</string>
+    <string name="comments_empty">No comments yet. Be the first!</string>
+    <string name="comments_offline">Comments need an internet connection.</string>
+    <string name="comments_login">Log in to comment, rate and like</string>
+    <string name="comment_hint">Add a comment</string>
+    <string name="comment_hint_offline">Comments need a connection</string>
+
+    <string name="share_text">Look at this sighting on Sightings: \"%1$s\" by @%2$s</string>
+    <string name="share_chooser">Share sighting</string>
+
+    <plurals name="ratings">
+        <item quantity="one">%d rating</item>
+        <item quantity="other">%d ratings</item>
+    </plurals>
+    <plurals name="views_detail">
+        <item quantity="one">%d view</item>
+        <item quantity="other">%d views</item>
+    </plurals>
+    <plurals name="cd_rate_stars">
+        <item quantity="one">Rate %d star</item>
+        <item quantity="other">Rate %d stars</item>
+    </plurals>
+</resources>

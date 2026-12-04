@@ -12,12 +12,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -31,9 +28,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -170,13 +164,11 @@ private fun ExploreFilters(
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
+        // Category filter.
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item {
-                SortSelector(filters.sort, onSortSelected)
-            }
             item {
                 FilterChip(
                     selected = filters.category == null,
@@ -192,25 +184,20 @@ private fun ExploreFilters(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SortSelector(selected: SortOrder, onSortSelected: (SortOrder) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        AssistChip(
-            onClick = { expanded = true },
-            label = { Text(stringResource(R.string.sort_label, stringResource(selected.labelRes()))) },
-            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) },
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            SortOrder.entries.forEach { order ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(order.labelRes())) },
-                    onClick = {
-                        onSortSelected(order)
-                        expanded = false
+        // Sort order: always visible, one tap (no popup menu).
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(SortOrder.entries) { order ->
+                FilterChip(
+                    selected = filters.sort == order,
+                    onClick = { onSortSelected(order) },
+                    label = { Text(stringResource(order.labelRes())) },
+                    leadingIcon = if (filters.sort == order) {
+                        { Icon(Icons.Default.Check, contentDescription = null) }
+                    } else {
+                        null
                     },
                 )
             }

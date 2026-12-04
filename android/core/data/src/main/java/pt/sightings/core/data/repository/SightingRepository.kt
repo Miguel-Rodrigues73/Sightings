@@ -26,6 +26,12 @@ interface SightingRepository {
 
     /** Downloads the feed. Success value: true if personalised, false if popular fallback. */
     suspend fun refreshForYou(): Result<Boolean>
+
+    /** Downloads one sighting into the cache (fresh counters for the detail screen). */
+    suspend fun refreshSighting(id: Long): Result<Unit>
+
+    /** Counts a view. Best effort: failures are ignored. */
+    suspend fun registerView(id: Long)
 }
 
 class OfflineFirstSightingRepository(
@@ -64,6 +70,14 @@ class OfflineFirstSightingRepository(
             dao.replaceForYou(feed.items.map { it.toEntity(baseUrl) })
             feed.personalized
         }
+    }
+
+    override suspend fun refreshSighting(id: Long): Result<Unit> = withContext(ioDispatcher) {
+        apiCall { dao.upsertAll(listOf(api.sighting(id).toEntity(baseUrl))) }
+    }
+
+    override suspend fun registerView(id: Long) {
+        withContext(ioDispatcher) { apiCall { api.registerView(id) } }
     }
 
     private companion object {

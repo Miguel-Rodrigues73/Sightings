@@ -2,9 +2,13 @@ package pt.sightings.core.data.repository
 
 import pt.sightings.core.data.local.SightingEntity
 import pt.sightings.core.data.model.Category
+import pt.sightings.core.data.model.Comment
+import pt.sightings.core.data.model.Engagement
 import pt.sightings.core.data.model.Sighting
 import pt.sightings.core.data.model.SightingSource
 import pt.sightings.core.data.model.User
+import pt.sightings.core.data.network.CommentDto
+import pt.sightings.core.data.network.EngagementDto
 import pt.sightings.core.data.network.SightingDto
 import pt.sightings.core.data.network.UserDto
 import java.time.OffsetDateTime
@@ -76,3 +80,20 @@ internal fun absoluteUrl(baseUrl: String, path: String): String =
 /** Accepts both "...Z" and "...+00:00" (java.time is available from API 26). */
 internal fun parseInstant(value: String): Long =
     runCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }.getOrDefault(0L)
+
+internal fun EngagementDto.toDomain() = Engagement(
+    commentCount = commentCount,
+    likeCount = likeCount,
+    ratingCount = ratingCount,
+    ratingAvg = ratingAvg,
+    myRating = myRating,
+    likedByMe = likedByMe,
+)
+
+internal fun CommentDto.toDomain() = Comment(
+    id = id,
+    authorId = authorId,
+    authorUsername = authorUsername,
+    text = text,
+    createdAtMillis = parseInstant(createdAt),
+)

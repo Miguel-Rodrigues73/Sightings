@@ -1,0 +1,516 @@
+package pt.sightings.feature.sighting
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.text.format.DateUtils
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import pt.sightings.core.data.model.Comment
+import pt.sightings.core.data.model.Engagement
+import pt.sightings.core.data.model.Sighting
+import pt.sightings.core.data.model.SightingSource
+import pt.sightings.core.ui.components.EmptyState
+import pt.sightings.core.ui.components.ErrorBanner
+import pt.sightings.core.ui.components.LoadingState
+import pt.sightings.core.ui.components.OfflineBanner
+import pt.sightings.core.ui.labelRes
+import pt.sightings.core.ui.messageRes
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun SightingDetailRoute(
+    viewModel: SightingDetailViewModel,
+    onBack: () -> Unit,
+    onLoginRequired: () -> Unit,
+    onAuthorClick: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    SightingDetailScreen(
+        state = state,
+        onBack = onBack,
+        onRefresh = viewModel::refresh,
+        onRate = { stars -> if (state.isLoggedIn) viewModel.onRate(stars) else onLoginRequired() },
+        onToggleLike = { if (state.isLoggedIn) viewModel.onToggleLike() else onLoginRequired() },
+        onCommentDraftChange = viewModel::onCommentDraftChange,
+        onPostComment = viewModel::onPostComment,
+        onDeleteComment = viewModel::onDeleteComment,
+        onLoginRequired = onLoginRequired,
+        onAuthorClick = onAuthorClick,
+        onShare = { sighting -> shareSighting(context, sighting) },
+        onOpenMap = { sighting -> openInMaps(context, sighting) },
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SightingDetailScreen(
+    state: SightingDetailUiState,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+    onRate: (Int) -> Unit,
+    onToggleLike: () -> Unit,
+    onCommentDraftChange: (String) -> Unit,
+    onPostComment: () -> Unit,
+    onDeleteComment: (Long) -> Unit,
+    onLoginRequired: () -> Unit,
+    onAuthorClick: (Long) -> Unit,
+    onShare: (Sighting) -> Unit,
+    onOpenMap: (Sighting) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(state.sighting?.title.orEmpty(), maxLines = 1) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                }
+            },
+            actions = {
+                state.sighting?.let { sighting ->
+                    IconButton(onClick = { onShare(sighting) }) {
+                        Icon(Icons.Default.Share, contentDescription = stringResource(R.string.cd_share))
+                    }
+                }
+            },
+            windowInsets = WindowInsets(0, 0, 0, 0),
+        )
+        if (!state.isOnline) OfflineBanner()
+        state.error?.let { ErrorBanner(stringResource(it.messageRes()), onRetry = onRefresh) }
+
+        val sighting = state.sighting
+        when {
+            sighting != null -> DetailContent(
+                state = state,
+                sighting = sighting,
+                onRate = onRate,
+                onToggleLike = onToggleLike,
+                onCommentDraftChange = onCommentDraftChange,
+                onPostComment = onPostComment,
+                onDeleteComment = onDeleteComment,
+                onLoginRequired = onLoginRequired,
+                onAuthorClick = onAuthorClick,
+                onOpenMap = onOpenMap,
+            )
+            state.notFound -> EmptyState(stringResource(R.string.detail_not_found))
+            state.isLoading -> LoadingState()
+            else -> EmptyState(stringResource(R.string.detail_not_cached))
+        }
+    }
+}
+
+@Composable
+private fun DetailContent(
+    state: SightingDetailUiState,
+    sighting: Sighting,
+    onRate: (Int) -> Unit,
+    onToggleLike: () -> Unit,
+    onCommentDraftChange: (String) -> Unit,
+    onPostComment: () -> Unit,
+    onDeleteComment: (Long) -> Unit,
+    onLoginRequired: () -> Unit,
+    onAuthorClick: (Long) -> Unit,
+    onOpenMap: (Sighting) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { Photo(sighting, useThumbnail = state.isMetered) }
+        item { Header(sighting, onAuthorClick) }
+        item {
+            Reactions(
+                engagement = state.engagement,
+                sighting = sighting,
+                isOwnSighting = state.isOwnSighting,
+                enabled = state.isOnline && !state.isUpdatingReaction,
+                onRate = onRate,
+                onToggleLike = onToggleLike,
+            )
+        }
+        item { FieldData(sighting, onOpenMap) }
+        item {
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+            Text(
+                stringResource(R.string.comments_title, state.engagement?.commentCount ?: state.comments.size),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            )
+        }
+        if (!state.isOnline && !state.commentsLoaded) {
+            item { Hint(stringResource(R.string.comments_offline)) }
+        } else if (state.commentsLoaded && state.comments.isEmpty()) {
+            item { Hint(stringResource(R.string.comments_empty)) }
+        }
+        items(state.comments, key = { it.id }) { comment ->
+            CommentRow(
+                comment = comment,
+                canDelete = comment.authorId == state.currentUserId && state.isOnline,
+                onDelete = { onDeleteComment(comment.id) },
+                onAuthorClick = { onAuthorClick(comment.authorId) },
+            )
+        }
+        item {
+            if (state.isLoggedIn) {
+                CommentInput(state, onCommentDraftChange, onPostComment)
+            } else {
+                TextButton(onClick = onLoginRequired, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text(stringResource(R.string.comments_login))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Photo(sighting: Sighting, useThumbnail: Boolean) {
+    Column {
+        AsyncImage(
+            model = ImageRequest.Builder(LocalContext.current)
+                // Fidelity adaptation: full-size photo on Wi-Fi, thumbnail on metered networks.
+                .data(if (useThumbnail) sighting.thumbUrl else sighting.photoUrl)
+                .crossfade(true)
+                .build(),
+            contentDescription = sighting.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(4f / 3f)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        if (useThumbnail) {
+            Text(
+                stringResource(R.string.detail_reduced_quality),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Header(sighting: Sighting, onAuthorClick: (Long) -> Unit) {
+    Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(sighting.title, style = MaterialTheme.typography.headlineSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(sighting.category.labelRes()) + " · ",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "@" + sighting.authorUsername,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.clickable { onAuthorClick(sighting.authorId) },
+            )
+            Text(
+                " · " + DateUtils.getRelativeTimeSpanString(sighting.createdAtMillis),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (sighting.description.isNotBlank()) {
+            Text(sighting.description, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun Reactions(
+    engagement: Engagement?,
+    sighting: Sighting,
+    isOwnSighting: Boolean,
+    enabled: Boolean,
+    onRate: (Int) -> Unit,
+    onToggleLike: () -> Unit,
+) {
+    val ratingAvg = engagement?.ratingAvg ?: sighting.ratingAvg
+    val ratingCount = engagement?.ratingCount ?: sighting.ratingCount
+    val likeCount = engagement?.likeCount ?: sighting.likeCount
+    val resources = LocalContext.current.resources
+    Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Your own rating if you gave one; otherwise the average (rounded) as a preview.
+            val shown = engagement?.myRating ?: kotlin.math.round(ratingAvg).toInt()
+            val canRate = enabled && !isOwnSighting
+            (1..5).forEach { star ->
+                val filled = star <= shown
+                Icon(
+                    imageVector = if (filled) Icons.Filled.Star else Icons.Outlined.Star,
+                    contentDescription = null,
+                    tint = if (filled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .semantics { contentDescription = resources.getQuantityString(R.plurals.cd_rate_stars, star, star) }
+                        .clickable(enabled = canRate) { onRate(star) }
+                        .padding(4.dp),
+                )
+            }
+            Text(
+                if (ratingCount > 0) {
+                    String.format(Locale.getDefault(), "%.1f · ", ratingAvg) +
+                        resources.getQuantityString(R.plurals.ratings, ratingCount, ratingCount)
+                } else {
+                    stringResource(R.string.rating_none)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(start = 8.dp).weight(1f),
+            )
+            IconButton(onClick = onToggleLike, enabled = enabled) {
+                Icon(
+                    if (engagement?.likedByMe == true) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = stringResource(
+                        if (engagement?.likedByMe == true) R.string.cd_unlike else R.string.cd_like,
+                    ),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
+            Text(likeCount.toString(), style = MaterialTheme.typography.bodyMedium)
+        }
+        Text(
+            when {
+                isOwnSighting -> stringResource(R.string.rating_own)
+                engagement?.myRating != null -> stringResource(R.string.rating_yours, engagement?.myRating ?: 0)
+                else -> resources.getQuantityString(R.plurals.views_detail, sighting.viewCount, sighting.viewCount)
+            },
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The sensor data recorded with a live capture: what makes this a *mobile* app. */
+@Composable
+private fun FieldData(sighting: Sighting, onOpenMap: (Sighting) -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.field_data_title), style = MaterialTheme.typography.titleSmall)
+            if (sighting.source == SightingSource.IMPORTED) {
+                Text(stringResource(R.string.field_data_imported), style = MaterialTheme.typography.bodyMedium)
+            }
+            DataRow(
+                R.string.field_taken,
+                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(sighting.takenAtMillis)),
+            )
+            val lat = sighting.latitude
+            val lng = sighting.longitude
+            if (lat != null && lng != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DataRow(
+                        R.string.field_location,
+                        String.format(Locale.US, "%.5f, %.5f", lat, lng),
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { onOpenMap(sighting) }) {
+                        Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(stringResource(R.string.action_open_map), modifier = Modifier.padding(start = 4.dp))
+                    }
+                }
+            }
+            sighting.headingDeg?.let { heading ->
+                DataRow(R.string.field_heading, stringResource(R.string.heading_value, heading.toInt(), compassPoint(heading)))
+            }
+            sighting.lightLux?.let { lux ->
+                DataRow(R.string.field_light, String.format(Locale.getDefault(), "%,.0f lx", lux))
+            }
+            sighting.pressureHpa?.let { hpa ->
+                DataRow(R.string.field_pressure, String.format(Locale.getDefault(), "%.1f hPa", hpa))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DataRow(label: Int, value: String, modifier: Modifier = Modifier) {
+    Row(modifier = modifier) {
+        Text(
+            stringResource(label),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 8.dp),
+        )
+        Text(value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun CommentRow(comment: Comment, canDelete: Boolean, onDelete: () -> Unit, onAuthorClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row {
+                Text(
+                    "@" + comment.authorUsername,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable(onClick = onAuthorClick),
+                )
+                Text(
+                    " · " + DateUtils.getRelativeTimeSpanString(comment.createdAtMillis),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(comment.text, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (canDelete) {
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.cd_delete_comment))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommentInput(
+    state: SightingDetailUiState,
+    onCommentDraftChange: (String) -> Unit,
+    onPostComment: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedTextField(
+            value = state.commentDraft,
+            onValueChange = onCommentDraftChange,
+            placeholder = {
+                Text(stringResource(if (state.isOnline) R.string.comment_hint else R.string.comment_hint_offline))
+            },
+            enabled = state.isOnline,
+            maxLines = 4,
+            modifier = Modifier.weight(1f),
+        )
+        if (state.isPostingComment) {
+            CircularProgressIndicator(modifier = Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
+        } else {
+            IconButton(onClick = onPostComment, enabled = state.canPostComment) {
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.cd_send_comment))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
+}
+
+private fun compassPoint(degrees: Double): String {
+    val points = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+    return points[(((degrees % 360) + 360) % 360 / 45.0 + 0.5).toInt() % 8]
+}
+
+private fun shareSighting(context: Context, sighting: Sighting) {
+    val text = context.getString(R.string.share_text, sighting.title, sighting.authorUsername)
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, sighting.title)
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_chooser)))
+}
+
+private fun openInMaps(context: Context, sighting: Sighting) {
+    val lat = sighting.latitude ?: return
+    val lng = sighting.longitude ?: return
+    val uri = Uri.parse("geo:$lat,$lng?q=$lat,$lng(${Uri.encode(sighting.title)})")
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+    } catch (_: ActivityNotFoundException) {
+        // No maps app installed: fall back to the browser.
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/?mlat=$lat&mlon=$lng#map=16/$lat/$lng")))
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun DetailPreview() {
+    pt.sightings.core.ui.theme.SightingsTheme {
+        SightingDetailScreen(
+            state = SightingDetailUiState(
+                sighting = Sighting(
+                    id = 1, authorId = 2, authorUsername = "ana_birds", title = "Little egret fishing",
+                    description = "Low tide at the Douro estuary.", category = pt.sightings.core.data.model.Category.BIRD,
+                    source = SightingSource.LIVE, photoUrl = "", thumbUrl = "", latitude = 41.142, longitude = -8.664,
+                    headingDeg = 270.0, lightLux = 12000.0, pressureHpa = 1013.2, takenAtMillis = 0,
+                    createdAtMillis = System.currentTimeMillis(), viewCount = 24, commentCount = 1, likeCount = 3,
+                    ratingCount = 2, ratingAvg = 4.5, popularity = 50,
+                ),
+                isLoading = false,
+                comments = listOf(Comment(1, 3, "rui.trails", "Great shot!", System.currentTimeMillis())),
+                commentsLoaded = true,
+                currentUserId = 3,
+            ),
+            onBack = {}, onRefresh = {}, onRate = {}, onToggleLike = {}, onCommentDraftChange = {},
+            onPostComment = {}, onDeleteComment = {}, onLoginRequired = {}, onAuthorClick = {},
+            onShare = {}, onOpenMap = {},
+        )
+    }
+}

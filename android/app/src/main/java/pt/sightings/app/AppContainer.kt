@@ -9,6 +9,8 @@ import pt.sightings.core.data.local.SightingsDatabase
 import pt.sightings.core.data.network.NetworkModule
 import pt.sightings.core.data.repository.AuthRepository
 import pt.sightings.core.data.repository.DefaultAuthRepository
+import pt.sightings.core.data.repository.DefaultEngagementRepository
+import pt.sightings.core.data.repository.EngagementRepository
 import pt.sightings.core.data.repository.OfflineFirstSightingRepository
 import pt.sightings.core.data.repository.SightingRepository
 import pt.sightings.core.data.session.SessionStore
@@ -36,4 +38,6 @@ class AppContainer(context: Context) {
         dao = database.sightingDao(),
         baseUrl = network.baseUrl,
     )
+
+    val engagementRepository: EngagementRepository = DefaultEngagementRepository(network.engagementApi)
 }

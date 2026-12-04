@@ -127,6 +127,10 @@ private class FakeSightingRepository(initial: List<Sighting>) : SightingReposito
         forYouRefreshes++
         return failWith?.let { Result.failure(it) } ?: Result.success(personalized)
     }
+
+    override suspend fun refreshSighting(id: Long): Result<Unit> = Result.success(Unit)
+
+    override suspend fun registerView(id: Long) = Unit
 }
 
 private fun sighting(id: Long, category: Category) = Sighting(

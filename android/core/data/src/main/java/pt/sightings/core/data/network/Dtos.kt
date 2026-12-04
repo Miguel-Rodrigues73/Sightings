@@ -70,3 +70,30 @@ data class FeedDto(
     @SerialName("has_more") val hasMore: Boolean,
     val personalized: Boolean,
 )
+
+@Serializable
+data class EngagementDto(
+    @SerialName("sighting_id") val sightingId: Long,
+    @SerialName("comment_count") val commentCount: Int = 0,
+    @SerialName("like_count") val likeCount: Int = 0,
+    @SerialName("rating_count") val ratingCount: Int = 0,
+    @SerialName("rating_avg") val ratingAvg: Double = 0.0,
+    @SerialName("my_rating") val myRating: Int? = null,
+    @SerialName("liked_by_me") val likedByMe: Boolean? = null,
+)
+
+@Serializable
+data class CommentDto(
+    val id: Long,
+    @SerialName("sighting_id") val sightingId: Long,
+    @SerialName("author_id") val authorId: Long,
+    @SerialName("author_username") val authorUsername: String,
+    val text: String,
+    @SerialName("created_at") val createdAt: String,
+)
+
+@Serializable
+data class CommentRequest(val text: String)
+
+@Serializable
+data class RatingRequest(val stars: Int)

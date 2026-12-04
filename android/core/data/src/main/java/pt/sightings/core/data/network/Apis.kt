@@ -1,8 +1,11 @@
 package pt.sightings.core.data.network
 
+import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -41,4 +44,31 @@ interface SightingsApi {
 
     @GET("api/sightings/{id}")
     suspend fun sighting(@Path("id") id: Long): SightingDto
+
+    @POST("api/sightings/{id}/views")
+    suspend fun registerView(@Path("id") id: Long): Response<Unit>
+}
+
+/** engagement-service: comments, ratings, likes. */
+interface EngagementApi {
+    @GET("api/engagement/sightings/{id}")
+    suspend fun summary(@Path("id") sightingId: Long): EngagementDto
+
+    @GET("api/engagement/sightings/{id}/comments")
+    suspend fun comments(@Path("id") sightingId: Long): List<CommentDto>
+
+    @POST("api/engagement/sightings/{id}/comments")
+    suspend fun addComment(@Path("id") sightingId: Long, @Body body: CommentRequest): CommentDto
+
+    @DELETE("api/engagement/comments/{id}")
+    suspend fun deleteComment(@Path("id") commentId: Long): Response<Unit>
+
+    @PUT("api/engagement/sightings/{id}/rating")
+    suspend fun rate(@Path("id") sightingId: Long, @Body body: RatingRequest): EngagementDto
+
+    @PUT("api/engagement/sightings/{id}/like")
+    suspend fun like(@Path("id") sightingId: Long): EngagementDto
+
+    @DELETE("api/engagement/sightings/{id}/like")
+    suspend fun unlike(@Path("id") sightingId: Long): EngagementDto
 }
