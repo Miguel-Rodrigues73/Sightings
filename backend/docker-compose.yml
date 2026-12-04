@@ -1,0 +1,95 @@
+# Sightings backend. Start with:  docker compose up --build
+# Gateway: http://localhost:8080   (Android emulator: http://10.0.2.2:8080)
+#
+# One service = one API container + one database container (database-per-service).
+# The remaining services (engagement, lists, messages, notifications, stats) are added
+# as they are built; the gateway already routes to them and answers 503 until they exist.
+
+name: sightings
+
+x-service-env: &service-env
+  JWT_SECRET: ${JWT_SECRET:?copy .env.example to .env}
+  INTERNAL_TOKEN: ${INTERNAL_TOKEN:?copy .env.example to .env}
+  USERS_URL: http://users:8000
+  SIGHTINGS_URL: http://sightings:8000
+  ENGAGEMENT_URL: ${ENGAGEMENT_URL:-}
+  NOTIFICATIONS_URL: ${NOTIFICATIONS_URL:-}
+
+x-postgres: &postgres
+  image: postgres:16-alpine
+  restart: unless-stopped
+  environment: &postgres-env
+    POSTGRES_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env}
+
+services:
+  gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    restart: unless-stopped
+    # Deliberately no depends_on: the gateway must run even when services are down.
+
+  # --- users-service ---------------------------------------------------------------------
+  users-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_USER: users
+      POSTGRES_DB: users
+    volumes:
+      - users-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U users -d users"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  users:
+    build:
+      context: .
+      dockerfile: services/users/Dockerfile
+    environment:
+      <<: *service-env
+      SERVICE_NAME: users
+      DATABASE_URL: postgresql+psycopg://users:${DB_PASSWORD}@users-db:5432/users
+    depends_on:
+      users-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # --- sightings-service -----------------------------------------------------------------
+  sightings-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_USER: sightings
+      POSTGRES_DB: sightings
+    volumes:
+      - sightings-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sightings -d sightings"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  sightings:
+    build:
+      context: .
+      dockerfile: services/sightings/Dockerfile
+    environment:
+      <<: *service-env
+      SERVICE_NAME: sightings
+      DATABASE_URL: postgresql+psycopg://sightings:${DB_PASSWORD}@sightings-db:5432/sightings
+    volumes:
+      - sightings-media:/data/media
+    depends_on:
+      sightings-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  users-db-data:
+  sightings-db-data:
+  sightings-media:

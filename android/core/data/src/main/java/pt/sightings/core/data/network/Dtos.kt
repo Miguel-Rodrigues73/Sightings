@@ -1,0 +1,72 @@
+package pt.sightings.core.data.network
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Wire format of the backend (snake_case JSON). Kept separate from the domain models. */
+
+@Serializable
+data class LoginRequest(val username: String, val password: String)
+
+@Serializable
+data class RegisterRequest(
+    val username: String,
+    val password: String,
+    val bio: String,
+    val interests: List<String>,
+)
+
+@Serializable
+data class UserDto(
+    val id: Long,
+    val username: String,
+    val bio: String = "",
+    val interests: List<String> = emptyList(),
+    @SerialName("followers_count") val followersCount: Int = 0,
+    @SerialName("following_count") val followingCount: Int = 0,
+    @SerialName("is_following") val isFollowing: Boolean? = null,
+)
+
+@Serializable
+data class AuthResponseDto(val token: String, val user: UserDto)
+
+@Serializable
+data class SightingDto(
+    val id: Long,
+    @SerialName("author_id") val authorId: Long,
+    @SerialName("author_username") val authorUsername: String,
+    val title: String,
+    val description: String = "",
+    val category: String,
+    val source: String,
+    @SerialName("photo_url") val photoUrl: String,
+    @SerialName("thumb_url") val thumbUrl: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    @SerialName("heading_deg") val headingDeg: Double? = null,
+    @SerialName("light_lux") val lightLux: Double? = null,
+    @SerialName("pressure_hpa") val pressureHpa: Double? = null,
+    @SerialName("taken_at") val takenAt: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("view_count") val viewCount: Int = 0,
+    @SerialName("comment_count") val commentCount: Int = 0,
+    @SerialName("like_count") val likeCount: Int = 0,
+    @SerialName("rating_count") val ratingCount: Int = 0,
+    @SerialName("rating_avg") val ratingAvg: Double = 0.0,
+    val popularity: Int = 0,
+)
+
+@Serializable
+data class SightingPageDto(
+    val items: List<SightingDto>,
+    val page: Int,
+    @SerialName("has_more") val hasMore: Boolean,
+)
+
+@Serializable
+data class FeedDto(
+    val items: List<SightingDto>,
+    val page: Int,
+    @SerialName("has_more") val hasMore: Boolean,
+    val personalized: Boolean,
+)

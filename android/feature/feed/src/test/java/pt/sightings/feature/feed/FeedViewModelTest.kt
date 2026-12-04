@@ -1,0 +1,138 @@
+package pt.sightings.feature.feed
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import pt.sightings.core.data.error.AppException
+import pt.sightings.core.data.error.ErrorKind
+import pt.sightings.core.data.model.Category
+import pt.sightings.core.data.model.NetworkStatus
+import pt.sightings.core.data.model.Session
+import pt.sightings.core.data.model.Sighting
+import pt.sightings.core.data.model.SightingSource
+import pt.sightings.core.data.model.SortOrder
+import pt.sightings.core.data.repository.SightingRepository
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class FeedViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private val online = flowOf(NetworkStatus(isOnline = true, isMetered = false))
+
+    /** Collects uiState in the background, as the screen would. */
+    private fun TestScope.startCollecting(viewModel: FeedViewModel) {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+    }
+
+    @Test
+    fun `explore filters by category`() = runTest(dispatcher) {
+        val repository = FakeSightingRepository(
+            listOf(sighting(1, Category.BIRD), sighting(2, Category.FUNGI), sighting(3, Category.BIRD)),
+        )
+        val viewModel = FeedViewModel(repository, MutableStateFlow(null), online)
+        startCollecting(viewModel)
+
+        viewModel.onTabSelected(FeedTab.EXPLORE)
+        viewModel.onCategorySelected(Category.BIRD)
+        advanceUntilIdle()
+
+        assertEquals(listOf(1L, 3L), viewModel.uiState.value.items.map { it.id })
+        assertEquals(Category.BIRD, repository.lastExploreCategory) // server was asked too
+    }
+
+    @Test
+    fun `failed refresh keeps cached items and exposes the error`() = runTest(dispatcher) {
+        val repository = FakeSightingRepository(listOf(sighting(1, Category.PLANT)))
+        repository.failWith = AppException(ErrorKind.NETWORK)
+        val viewModel = FeedViewModel(repository, MutableStateFlow(null), online)
+        startCollecting(viewModel)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(1, state.items.size)
+        assertEquals(ErrorKind.NETWORK, state.error)
+        assertFalse(state.isRefreshing)
+
+        repository.failWith = null
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `logging in reloads the feed and shows it as personalised`() = runTest(dispatcher) {
+        val repository = FakeSightingRepository(listOf(sighting(1, Category.BIRD)))
+        val session = MutableStateFlow<Session?>(null)
+        val viewModel = FeedViewModel(repository, session, online)
+        startCollecting(viewModel)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isLoggedIn)
+        assertEquals(1, repository.forYouRefreshes)
+
+        repository.personalized = true
+        session.value = Session(token = "t", userId = 7, username = "ana")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isLoggedIn)
+        assertTrue(viewModel.uiState.value.isPersonalized)
+        assertEquals(2, repository.forYouRefreshes)
+    }
+}
+
+private class FakeSightingRepository(initial: List<Sighting>) : SightingRepository {
+    private val cache = MutableStateFlow(initial)
+    var failWith: AppException? = null
+    var personalized = false
+    var forYouRefreshes = 0
+    var lastExploreCategory: Category? = null
+
+    override fun observeExplore(query: String, category: Category?, sort: SortOrder): Flow<List<Sighting>> =
+        cache.map { list -> list.filter { category == null || it.category == category } }
+
+    override fun observeForYou(): Flow<List<Sighting>> = cache
+
+    override fun observeSighting(id: Long): Flow<Sighting?> = cache.map { list -> list.find { it.id == id } }
+
+    override suspend fun refreshExplore(query: String, category: Category?, sort: SortOrder): Result<Unit> {
+        lastExploreCategory = category
+        return failWith?.let { Result.failure(it) } ?: Result.success(Unit)
+    }
+
+    override suspend fun refreshForYou(): Result<Boolean> {
+        forYouRefreshes++
+        return failWith?.let { Result.failure(it) } ?: Result.success(personalized)
+    }
+}
+
+private fun sighting(id: Long, category: Category) = Sighting(
+    id = id, authorId = 1, authorUsername = "ana", title = "Sighting $id", description = "",
+    category = category, source = SightingSource.LIVE, photoUrl = "", thumbUrl = "",
+    latitude = null, longitude = null, headingDeg = null, lightLux = null, pressureHpa = null,
+    takenAtMillis = 0, createdAtMillis = id, viewCount = 0, commentCount = 0, likeCount = 0,
+    ratingCount = 0, ratingAvg = 0.0, popularity = 0,
+)

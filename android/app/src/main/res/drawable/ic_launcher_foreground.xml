@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A leaf, kept inside the central 72dp safe zone of the 108dp adaptive-icon canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M72,34C52,34 36,44 36,62C36,67 38,72 41,75C45,71 52,63 62,56C54,64 47,72 44,78C47,79 50,80 54,80C68,80 74,62 72,34Z" />
+</vector>

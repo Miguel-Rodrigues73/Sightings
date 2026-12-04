@@ -1,0 +1,231 @@
+package pt.sightings.feature.feed
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pt.sightings.core.data.model.Category
+import pt.sightings.core.data.model.SortOrder
+import pt.sightings.core.ui.components.EmptyState
+import pt.sightings.core.ui.components.ErrorBanner
+import pt.sightings.core.ui.components.OfflineBanner
+import pt.sightings.core.ui.components.SightingCard
+import pt.sightings.core.ui.labelRes
+import pt.sightings.core.ui.messageRes
+import pt.sightings.core.ui.theme.SightingsTheme
+
+/** Stateful entry point used by the navigation graph. */
+@Composable
+fun FeedRoute(
+    viewModel: FeedViewModel,
+    onSightingClick: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    FeedScreen(
+        state = state,
+        onTabSelected = viewModel::onTabSelected,
+        onQueryChange = viewModel::onQueryChange,
+        onCategorySelected = viewModel::onCategorySelected,
+        onSortSelected = viewModel::onSortSelected,
+        onRefresh = viewModel::refresh,
+        onSightingClick = onSightingClick,
+        modifier = modifier,
+    )
+}
+
+/** Stateless: renders FeedUiState and reports events. Previewable and UI-testable. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FeedScreen(
+    state: FeedUiState,
+    onTabSelected: (FeedTab) -> Unit,
+    onQueryChange: (String) -> Unit,
+    onCategorySelected: (Category?) -> Unit,
+    onSortSelected: (SortOrder) -> Unit,
+    onRefresh: () -> Unit,
+    onSightingClick: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(stringResource(R.string.feed_title)) },
+            windowInsets = WindowInsets(0, 0, 0, 0), // the app Scaffold already handles insets
+        )
+        TabRow(selectedTabIndex = state.tab.ordinal) {
+            Tab(
+                selected = state.tab == FeedTab.FOR_YOU,
+                onClick = { onTabSelected(FeedTab.FOR_YOU) },
+                text = { Text(stringResource(if (state.isLoggedIn) R.string.tab_for_you else R.string.tab_popular)) },
+            )
+            Tab(
+                selected = state.tab == FeedTab.EXPLORE,
+                onClick = { onTabSelected(FeedTab.EXPLORE) },
+                text = { Text(stringResource(R.string.tab_explore)) },
+            )
+        }
+        if (!state.isOnline) OfflineBanner()
+        state.error?.let { ErrorBanner(stringResource(it.messageRes()), onRetry = onRefresh) }
+        if (state.tab == FeedTab.EXPLORE) {
+            ExploreFilters(state.filters, onQueryChange, onCategorySelected, onSortSelected)
+        }
+
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f),
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (state.tab == FeedTab.FOR_YOU && !state.isPersonalized) {
+                    item {
+                        Text(
+                            stringResource(if (state.isLoggedIn) R.string.feed_hint_not_personalized else R.string.feed_hint_visitor),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (state.items.isEmpty() && !state.isRefreshing) {
+                    item {
+                        Box(Modifier.fillMaxWidth().padding(top = 48.dp)) {
+                            EmptyState(
+                                stringResource(
+                                    if (state.tab == FeedTab.EXPLORE) R.string.feed_empty_explore
+                                    else R.string.feed_empty_for_you,
+                                ),
+                            )
+                        }
+                    }
+                }
+                items(state.items, key = { it.id }) { sighting ->
+                    SightingCard(sighting, onClick = { onSightingClick(sighting.id) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExploreFilters(
+    filters: FeedFilters,
+    onQueryChange: (String) -> Unit,
+    onCategorySelected: (Category?) -> Unit,
+    onSortSelected: (SortOrder) -> Unit,
+) {
+    Column(
+        modifier = Modifier.padding(top = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedTextField(
+            value = filters.query,
+            onValueChange = onQueryChange,
+            placeholder = { Text(stringResource(R.string.search_hint)) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                if (filters.query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.cd_clear_search))
+                    }
+                }
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                SortSelector(filters.sort, onSortSelected)
+            }
+            item {
+                FilterChip(
+                    selected = filters.category == null,
+                    onClick = { onCategorySelected(null) },
+                    label = { Text(stringResource(R.string.filter_all)) },
+                )
+            }
+            items(Category.entries) { category ->
+                FilterChip(
+                    selected = filters.category == category,
+                    onClick = { onCategorySelected(if (filters.category == category) null else category) },
+                    label = { Text(stringResource(category.labelRes())) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SortSelector(selected: SortOrder, onSortSelected: (SortOrder) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        AssistChip(
+            onClick = { expanded = true },
+            label = { Text(stringResource(R.string.sort_label, stringResource(selected.labelRes()))) },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) },
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            SortOrder.entries.forEach { order ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(order.labelRes())) },
+                    onClick = {
+                        onSortSelected(order)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun FeedScreenEmptyPreview() {
+    SightingsTheme {
+        FeedScreen(
+            state = FeedUiState(tab = FeedTab.EXPLORE, isOnline = false),
+            onTabSelected = {}, onQueryChange = {}, onCategorySelected = {}, onSortSelected = {},
+            onRefresh = {}, onSightingClick = {},
+        )
+    }
+}

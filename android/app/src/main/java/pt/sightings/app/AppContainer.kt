@@ -1,0 +1,39 @@
+package pt.sightings.app
+
+import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import pt.sightings.core.data.connectivity.ConnectivityObserver
+import pt.sightings.core.data.local.SightingsDatabase
+import pt.sightings.core.data.network.NetworkModule
+import pt.sightings.core.data.repository.AuthRepository
+import pt.sightings.core.data.repository.DefaultAuthRepository
+import pt.sightings.core.data.repository.OfflineFirstSightingRepository
+import pt.sightings.core.data.repository.SightingRepository
+import pt.sightings.core.data.session.SessionStore
+
+/**
+ * Manual dependency injection: one instance of each long-lived object for the whole app.
+ * Same idea as the labs' TaskRepositoryProvider, in one place. ViewModels receive repository
+ * interfaces through their factories, so tests can pass fakes.
+ */
+class AppContainer(context: Context) {
+
+    /** Lives as long as the process: for work that must not stop when a screen closes. */
+    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val sessionStore = SessionStore(context, applicationScope)
+    private val network = NetworkModule(sessionStore)
+    private val database = SightingsDatabase.build(context)
+
+    val connectivity = ConnectivityObserver(context, applicationScope)
+
+    val authRepository: AuthRepository = DefaultAuthRepository(network.usersApi, sessionStore)
+
+    val sightingRepository: SightingRepository = OfflineFirstSightingRepository(
+        api = network.sightingsApi,
+        dao = database.sightingDao(),
+        baseUrl = network.baseUrl,
+    )
+}

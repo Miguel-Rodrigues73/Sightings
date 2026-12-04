@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug only: the course backend runs over plain HTTP on the laptop
+     (10.0.2.2 from the emulator, or the laptop's LAN IP from a phone). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

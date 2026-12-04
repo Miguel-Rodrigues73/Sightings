@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_title">Sightings</string>
+    <string name="tab_for_you">For you</string>
+    <string name="tab_popular">Popular</string>
+    <string name="tab_explore">Explore</string>
+    <string name="search_hint">Search sightings or people</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="filter_all">All</string>
+    <string name="sort_label">Sort: %1$s</string>
+    <string name="feed_hint_visitor">Most popular sightings right now. Log in for a feed based on who you follow and what you like.</string>
+    <string name="feed_hint_not_personalized">Showing popular sightings. Follow people or pick interests in your profile to personalise this feed.</string>
+    <string name="feed_empty_for_you">Nothing here yet. Pull down to refresh.</string>
+    <string name="feed_empty_explore">No sightings match these filters.</string>
+</resources>

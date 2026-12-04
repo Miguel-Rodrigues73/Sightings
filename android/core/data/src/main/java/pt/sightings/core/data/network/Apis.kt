@@ -1,0 +1,44 @@
+package pt.sightings.core.data.network
+
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+/** users-service, reached through the gateway. */
+interface UsersApi {
+    @POST("api/auth/register")
+    suspend fun register(@Body body: RegisterRequest): AuthResponseDto
+
+    @POST("api/auth/login")
+    suspend fun login(@Body body: LoginRequest): AuthResponseDto
+
+    @GET("api/users/me")
+    suspend fun me(): UserDto
+
+    @GET("api/users/{id}")
+    suspend fun user(@Path("id") id: Long): UserDto
+}
+
+/** sightings-service, reached through the gateway. Null query values are left out. */
+interface SightingsApi {
+    @GET("api/sightings")
+    suspend fun list(
+        @Query("q") query: String? = null,
+        @Query("category") category: String? = null,
+        @Query("author_id") authorId: Long? = null,
+        @Query("sort") sort: String = "recent",
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30,
+    ): SightingPageDto
+
+    @GET("api/feed")
+    suspend fun feed(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30,
+    ): FeedDto
+
+    @GET("api/sightings/{id}")
+    suspend fun sighting(@Path("id") id: Long): SightingDto
+}

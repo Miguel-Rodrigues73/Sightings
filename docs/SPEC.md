@@ -1,0 +1,262 @@
+# Sightings — Project Specification
+
+Working document. The report's design, data model and API chapters are built from this file.
+
+## 1. Product
+
+**Sightings** is a social app for field observations of nature. Users photograph wildlife, plants
+and fungi in the field. A *live* sighting records the photo together with device sensor data
+(GPS position, compass heading, ambient light and air pressure where the hardware exists).
+Sightings can also be *imported* from the gallery; those carry no sensor data and are labelled
+as imported.
+
+- **Audience:** hikers, students, birdwatchers, citizen-science hobbyists.
+- **Why mobile:** capture happens outdoors, often without signal, so the app is offline-first:
+  sightings captured offline are queued and published automatically when connectivity returns.
+
+### Content categories
+
+| Code | Label |
+|---|---|
+| `BIRD` | Birds |
+| `PLANT` | Plants |
+| `INSECT` | Insects |
+| `FUNGI` | Fungi |
+| `MAMMAL` | Mammals |
+| `HERP` | Reptiles & amphibians |
+| `OTHER` | Other |
+
+### Users
+
+- **Visitors** (not logged in): browse the Explore feed (ranked by popularity), search sightings
+  and users, view profiles and sighting details.
+- **Registered users**: everything above, plus a personalised *For you* feed (followed users and
+  interest categories), publishing, commenting, rating, liking, favourite lists, following,
+  messaging, sharing, notifications and a personal stats dashboard.
+
+## 2. Requirements traceability
+
+| Assignment requirement | Where it is met |
+|---|---|
+| Registered and unregistered users | users-service JWT auth; app guest mode, login prompt on protected actions |
+| View and search contents | sightings-service `GET /sightings?q=`; feature:feed |
+| View and search users | users-service `GET /users?q=`; feature:profile |
+| Profile with username, description, published contents | users-service + sightings-service `author_id` filter; feature:profile |
+| Contents categorised | `category` field, fixed category list |
+| Visitor ordering by ratings, views, interactions | `sort=popular` (popularity score) on Explore |
+| Personalised ordering for registered users | `GET /feed` (followed users + interests, popularity fallback) |
+| Publish new contents | `POST /sightings` (multipart); feature:capture |
+| Comment, rate (0–5 stars), like | engagement-service; feature:sighting |
+| Named interest/favourite lists | lists-service; feature:lists |
+| Share contents with other users | messages-service (message with `sighting_id`) + Android share sheet |
+| Publish from local data or live data | gallery import (`source=IMPORTED`) or live capture (`source=LIVE`) |
+| Contents characterised by type and metrics | category, source, sensor metadata, counters |
+| Sortable by date, rating, interactions, views | `sort=recent|rating|interactions|views|popular` |
+| Live recording uses device hardware | camera, Fused Location (GPS), rotation vector (compass), light, pressure |
+| History + statistics dashboard | stats-service aggregates; feature:dashboard |
+| Social tools: follow, likes, ratings, messaging | users, engagement, messages services |
+| Notifications | notifications-service + WorkManager polling + local notifications |
+| (optional) Offline contents | Room cache for feeds, sighting details and own profile |
+| (optional) Adapt to connectivity | connectivity observer: offline banner, online-only actions disabled, publish queued |
+| (optional) Adapt fidelity | thumbnails on metered networks; sensor fields hidden when hardware is missing |
+| (optional) Graceful degradation | per-service isolation at the gateway; feed falls back to popular; dashboard returns partial data |
+
+## 3. Infrastructure
+
+```
+Android app ──HTTP──► gateway (nginx :8080)
+                         ├── /api/auth, /api/users     → users-service        → users-db
+                         ├── /api/sightings, /api/feed,
+                         │   /api/categories, /media   → sightings-service    → sightings-db + media volume
+                         ├── /api/engagement           → engagement-service   → engagement-db
+                         ├── /api/lists                → lists-service        → lists-db
+                         ├── /api/messages             → messages-service     → messages-db
+                         ├── /api/notifications        → notifications-service→ notifications-db
+                         └── /api/stats                → stats-service        (no database: aggregator)
+```
+
+- Each service: Python 3.12 + FastAPI + SQLModel, its own Dockerfile and its own PostgreSQL
+  container (database-per-service). Interactive API docs at `/docs` on every service.
+- **Auth:** users-service issues HS256 JWTs (`sub` = user id, `username`). Every service verifies
+  tokens locally with the shared `JWT_SECRET`, so no service needs users-service to be up to
+  authenticate a request.
+- **Service-to-service calls:** plain HTTP inside the compose network, with short timeouts
+  (1.5 s). Internal endpoints live under `/internal/...`, require the `X-Internal-Token` header,
+  and are not exposed by the gateway.
+- **Graceful degradation:**
+  - The gateway resolves upstreams at request time, so it starts and keeps serving even if a
+    service is down. An unreachable service returns `503 {"detail": "...", "service": "..."}`.
+  - Personalised feed: if users-service is down, sightings-service falls back to the popular
+    feed and returns `"personalized": false`.
+  - Counters: if sightings-service is down when engagement changes, engagement still stores the
+    comment/rating; counters are re-synced by the next successful update.
+  - Stats: returns whatever it could gather plus `"partial": true` and the list of unavailable
+    sources.
+  - App: every feature handles its own errors; cached data stays visible.
+- **Orchestration:** `docker-compose.yml` with healthchecks, `depends_on: service_healthy` for
+  databases, and `restart: unless-stopped`.
+
+## 4. Services, data models and endpoints
+
+All paths below are as seen **through the gateway**. `🔒` = requires `Authorization: Bearer <jwt>`.
+
+### 4.1 users-service (auth, profiles, follows, interests)
+
+```
+users(id PK, username UNIQUE, password_hash, bio, created_at)
+user_interests(user_id FK, category)            PK(user_id, category)
+follows(follower_id FK, followee_id FK, created_at)   PK(follower_id, followee_id)
+```
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/auth/register` | `{username, password, bio?, interests[]}` → `{token, user}` |
+| POST | `/api/auth/login` | `{username, password}` → `{token, user}` |
+| GET | `/api/users/me` 🔒 | own profile |
+| PATCH | `/api/users/me` 🔒 | `{bio?, interests?}` |
+| GET | `/api/users?q=` | search users by username |
+| GET | `/api/users/{id}` | public profile (+ `is_following` when authenticated) |
+| POST / DELETE | `/api/users/{id}/follow` 🔒 | follow / unfollow |
+| GET | `/api/users/{id}/followers`, `/following` | lists of users |
+| GET | `/internal/users/{id}/feed-context` | `{interests[], following_ids[]}` (for sightings-service) |
+| GET | `/internal/users/{id}/follower-ids` | for notification fan-out |
+
+### 4.2 sightings-service (content, media, search, feeds)
+
+```
+sightings(id PK, author_id, author_username, title, description, category, source LIVE|IMPORTED,
+          photo_path, thumb_path, latitude?, longitude?, heading_deg?, light_lux?, pressure_hpa?,
+          taken_at, created_at,
+          view_count, comment_count, like_count, rating_count, rating_sum)
+```
+
+Counters are denormalised copies owned by engagement-service and pushed through an internal
+endpoint, so sorting never needs a cross-service join.
+
+`popularity = view_count + 3·comment_count + 2·like_count + 2·rating_sum`
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/categories` | category list |
+| GET | `/api/sightings?q=&category=&author_id=&sort=&page=&size=` | search / browse |
+| POST | `/api/sightings` 🔒 | multipart: `photo` file + form fields → created sighting |
+| GET | `/api/sightings/{id}` | details |
+| DELETE | `/api/sightings/{id}` 🔒 | author only |
+| POST | `/api/sightings/{id}/views` | register a view |
+| GET | `/api/feed` | authenticated → personalised; visitor → popular. `{items, personalized}` |
+| GET | `/media/{file}` | photo or thumbnail |
+| PUT | `/internal/sightings/{id}/counters` | set comment/like/rating counters |
+| GET | `/internal/sightings/{id}` | `{id, author_id}` lookup for other services |
+
+### 4.3 engagement-service (comments, ratings, likes)
+
+```
+comments(id PK, sighting_id, author_id, author_username, text, created_at)
+ratings(sighting_id, user_id, stars 0..5, created_at)     PK(sighting_id, user_id)
+likes(sighting_id, user_id, created_at)                   PK(sighting_id, user_id)
+```
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/engagement/sightings/{id}` | `{comment_count, like_count, rating_avg, rating_count, my_rating?, liked_by_me?}` |
+| GET / POST | `/api/engagement/sightings/{id}/comments` | list / add 🔒 |
+| PUT | `/api/engagement/sightings/{id}/rating` 🔒 | `{stars}` |
+| PUT / DELETE | `/api/engagement/sightings/{id}/like` 🔒 | like / unlike |
+| GET | `/internal/engagement/histogram?sighting_ids=` | ratings histogram 0..5 |
+
+### 4.4 lists-service (favourite lists)
+
+```
+lists(id PK, owner_id, name, created_at)
+list_items(list_id FK, sighting_id, added_at)    PK(list_id, sighting_id)
+```
+
+| Method | Path | Description |
+|---|---|---|
+| GET / POST | `/api/lists` 🔒 | own lists / create `{name}` |
+| PATCH / DELETE | `/api/lists/{id}` 🔒 | rename / delete |
+| GET | `/api/lists/{id}` 🔒 | list with sighting ids |
+| PUT / DELETE | `/api/lists/{id}/items/{sightingId}` 🔒 | add / remove |
+
+### 4.5 messages-service (messaging and sharing)
+
+```
+messages(id PK, sender_id, sender_username, recipient_id, recipient_username, text,
+         sighting_id?, created_at, read_at?)
+```
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/messages/conversations` 🔒 | one row per other user with last message and unread count |
+| GET | `/api/messages/with/{userId}` 🔒 | thread (marks as read) |
+| POST | `/api/messages` 🔒 | `{recipient_id, text, sighting_id?}` — sharing = message with `sighting_id` |
+
+### 4.6 notifications-service
+
+```
+notifications(id PK, user_id, type, actor_username, sighting_id?, text, created_at, read)
+type ∈ NEW_SIGHTING | COMMENT | RATING | LIKE | FOLLOW | MESSAGE | SHARE
+```
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/notifications?since_id=` 🔒 | new notifications |
+| POST | `/api/notifications/read` 🔒 | mark all read |
+| POST | `/internal/events` | producers push events (fan-out done by the producer) |
+
+Producers: sightings (new sighting → followers), engagement (comment, rating, like → author),
+users (follow), messages (message, share).
+
+### 4.7 stats-service (dashboard aggregator, no database)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/stats/me` 🔒 | `{total_sightings, total_views, total_comments, total_likes, avg_rating, rating_histogram[6], per_category{}, top_sightings[], partial, unavailable[]}` |
+
+## 5. Android app
+
+Kotlin, Jetpack Compose (Material 3), MVVM with unidirectional data flow, Navigation Compose,
+Room, DataStore, Retrofit + kotlinx.serialization, WorkManager, Coil, Fused Location Provider,
+SensorManager. Manual dependency injection through an `AppContainer` (same idea as the labs'
+repository providers and ViewModel factories).
+
+### Modules
+
+| Module | Content |
+|---|---|
+| `:app` | Application + AppContainer, MainActivity, NavHost, bottom bar, notification worker |
+| `:core:data` | domain models, Retrofit APIs + DTOs, Room cache, DataStore session, repositories, connectivity observer, upload queue worker |
+| `:core:ui` | theme, shared composables (sighting card, banners, rating bar, category chips) |
+| `:feature:auth` | login, register (with interests) |
+| `:feature:feed` | For you / Explore, search, category filter, sort |
+| `:feature:sighting` | detail, comments, rating, like, add to list, share |
+| `:feature:capture` | camera capture, gallery import, permissions, location + sensors, publish |
+| `:feature:profile` | profile, edit profile, follow, followers/following, user search |
+| `:feature:lists` | favourite lists |
+| `:feature:messages` | conversations, chat, share target picker |
+| `:feature:dashboard` | stats dashboard with ratings histogram |
+
+Dependency rule: features depend on `:core:*` only, never on each other; `:app` wires them.
+
+### Per-screen pattern
+
+`XxxRoute` (stateful: gets the ViewModel, collects `uiState` with
+`collectAsStateWithLifecycle`) → `XxxScreen` (stateless, previewable) ← `XxxViewModel`
+(`StateFlow<XxxUiState>`, events as functions) → repository interface.
+
+## 6. Plan (deadline Tue 15 Dec)
+
+| Day | Goal |
+|---|---|
+| Fri 4 | Setup; skeleton running end to end (register/login + feeds); engagement-service |
+| Sat 5 | Sighting detail (comments, rating, like); profile, follow, user search |
+| Sun 6 | Capture: camera, gallery import, permissions, GPS, compass/light/pressure, upload |
+| Mon 7 | Offline upload queue + connectivity banner; lists |
+| Tue 8 | Messages + sharing; notifications service + worker |
+| Wed 9 | Stats service + dashboard; personalised feed polish |
+| Thu 10 | Graceful degradation cases; unit tests + 1 UI test |
+| Fri 11 | Bug fixing on a real device; demo seed data |
+| Sat 12 | **Feature freeze** at end of day; start report |
+| Sun 13 | Report + diagrams |
+| Mon 14 | Demo video; final checks |
+| Tue 15 | Submit |

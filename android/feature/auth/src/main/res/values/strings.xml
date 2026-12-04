@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="login_title">Welcome back</string>
+    <string name="login_subtitle">Log in to post sightings, comment, rate and follow other naturalists.</string>
+    <string name="register_title">Create your account</string>
+    <string name="field_username">Username</string>
+    <string name="field_password">Password</string>
+    <string name="field_bio">About you (optional)</string>
+    <string name="password_rules">At least 6 characters</string>
+    <string name="register_username_rules">3–30 characters: letters, numbers, _ and .</string>
+    <string name="register_interests">What do you like to observe?</string>
+    <string name="action_login">Log in</string>
+    <string name="action_register">Create account</string>
+    <string name="action_create_account">New here? Create an account</string>
+    <string name="action_have_account">Already have an account? Log in</string>
+    <string name="action_continue_visitor">Continue as visitor</string>
+    <string name="login_error_credentials">Wrong username or password.</string>
+    <string name="register_error_taken">That username is already taken.</string>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Categories -->
+    <string name="category_bird">Birds</string>
+    <string name="category_plant">Plants</string>
+    <string name="category_insect">Insects</string>
+    <string name="category_fungi">Fungi</string>
+    <string name="category_mammal">Mammals</string>
+    <string name="category_herp">Reptiles &amp; amphibians</string>
+    <string name="category_other">Other</string>
+
+    <!-- Sort orders -->
+    <string name="sort_recent">Newest</string>
+    <string name="sort_popular">Most popular</string>
+    <string name="sort_rating">Best rated</string>
+    <string name="sort_views">Most viewed</string>
+    <string name="sort_interactions">Most interactions</string>
+
+    <!-- Errors -->
+    <string name="error_network">Couldn\'t reach the server. Showing saved data.</string>
+    <string name="error_service_unavailable">This feature is temporarily unavailable. Try again in a moment.</string>
+    <string name="error_unauthorized">Please log in again.</string>
+    <string name="error_forbidden">You\'re not allowed to do that.</string>
+    <string name="error_not_found">This content no longer exists.</string>
+    <string name="error_conflict">That already exists.</string>
+    <string name="error_invalid">Some of the information isn\'t valid.</string>
+    <string name="error_server">Something went wrong on our side. Try again later.</string>
+
+    <!-- Shared UI -->
+    <string name="offline_banner">You\'re offline. Showing saved sightings.</string>
+    <string name="action_retry">Retry</string>
+    <string name="source_live">Live</string>
+    <string name="source_imported">Imported</string>
+    <string name="sighting_byline">%1$s · %2$s · %3$s</string>
+    <string name="cd_sighting_photo">Photo of %1$s</string>
+    <string name="cd_rating">Average rating</string>
+
+    <plurals name="views">
+        <item quantity="one">%d view</item>
+        <item quantity="other">%d views</item>
+    </plurals>
+    <plurals name="comments">
+        <item quantity="one">%d comment</item>
+        <item quantity="other">%d comments</item>
+    </plurals>
+</resources>
