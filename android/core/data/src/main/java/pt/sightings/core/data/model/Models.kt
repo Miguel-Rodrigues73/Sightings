@@ -111,3 +111,13 @@ data class PendingUpload(
     val lastError: String?,
     val createdAtMillis: Long,
 )
+
+data class FavoriteList(
+    val id: Long,
+    val name: String,
+    val itemCount: Int,
+    /** Whether it contains a given sighting (only filled for the "save to list" picker). */
+    val contains: Boolean?,
+)
+
+data class FavoriteListDetail(val id: Long, val name: String, val sightingIds: List<Long>)

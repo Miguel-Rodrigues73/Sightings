@@ -88,3 +88,16 @@ Decisions, problems and fixes during development. Source material for the report
   generated from the exported v1 schema, so cached data and logins survive the update.
 - **Feed ranking:** added an interest bonus (+30) next to the follow bonus (+50), after testing
   showed interests had little visible effect on "For you".
+
+### Step 5 — favourite lists, delete, published status, photo framing
+- New lists-service (own database): private, named lists of sighting ids; other users get 404
+  (not 403) so they can't even tell a list exists. The app shows a list's sightings from the
+  local cache and downloads only the ones it hasn't seen (`ensureCached`).
+- "Save to list" picker (checkboxes, optimistic with rollback, create-and-add in one step),
+  "My lists" screen (create, rename, delete) reached from your profile.
+- Delete your own sightings (confirmation dialog); removed from the server and the cache.
+- **Bug found in testing:** portrait photos lost their top and bottom (eyes cut off) because
+  every photo was cropped into a 4:3 landscape frame. Detail screen and capture preview now
+  show the whole photo (`ContentScale.Fit`); grids and cards keep cropped thumbnails.
+- **UX issue found in testing:** after publishing, the confirmation kept saying "being
+  published" forever. It now follows the upload queue and switches to "Published ✓".

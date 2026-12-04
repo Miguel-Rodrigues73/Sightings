@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cd_back">Back</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_done">Done</string>
+
+    <string name="lists_title">My lists</string>
+    <string name="lists_new">New list</string>
+    <string name="lists_rename">Rename list</string>
+    <string name="lists_delete">Delete</string>
+    <string name="lists_delete_title">Delete \"%1$s\"?</string>
+    <string name="lists_delete_body">The list is removed. The sightings in it are not deleted.</string>
+    <string name="lists_name">List name</string>
+    <string name="lists_name_taken">You already have a list with that name.</string>
+    <string name="lists_empty">No lists yet. Tap + to create one, or save a sighting from its page.</string>
+    <string name="lists_detail_empty">This list is empty. Add sightings from their page with the save button.</string>
+    <string name="lists_remove_item">Remove from list</string>
+
+    <string name="save_title">Save to list</string>
+    <string name="save_new_list">New list</string>
+    <string name="save_no_lists">You don\'t have any lists yet.</string>
+
+    <plurals name="lists_count">
+        <item quantity="one">%d sighting</item>
+        <item quantity="other">%d sightings</item>
+    </plurals>
+</resources>

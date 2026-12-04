@@ -52,9 +52,16 @@ data class CaptureUiState(
     val isOnline: Boolean = true,
     /** Title of the sighting just published, for the confirmation card. */
     val lastPublishedTitle: String? = null,
+    /** Its row in the upload queue; once that row has appeared and gone again, it's live. */
+    val lastPublishedPendingId: Long? = null,
+    val lastPublishedSeenInQueue: Boolean = false,
     val message: CaptureMessage? = null,
 ) {
     val canPublish: Boolean get() = photoUri != null && title.isNotBlank() && category != null && !isPublishing
+
+    /** The confirmation card switches to "Published ✓" when the upload has finished. */
+    val isLastPublishedLive: Boolean
+        get() = lastPublishedSeenInQueue && pending.none { it.id == lastPublishedPendingId }
 }
 
 class CaptureViewModel(
@@ -76,7 +83,12 @@ class CaptureViewModel(
             sensors.readings.collect { readings -> _uiState.update { it.copy(liveReadings = readings) } }
         }
         viewModelScope.launch {
-            uploads.observePending().collect { list -> _uiState.update { it.copy(pending = list) } }
+            uploads.observePending().collect { list ->
+                _uiState.update { state ->
+                    val inQueue = list.any { it.id == state.lastPublishedPendingId }
+                    state.copy(pending = list, lastPublishedSeenInQueue = state.lastPublishedSeenInQueue || inQueue)
+                }
+            }
         }
         viewModelScope.launch {
             networkStatus.collect { status -> _uiState.update { it.copy(isOnline = status.isOnline) } }
@@ -189,7 +201,7 @@ class CaptureViewModel(
                     pressureHpa = data.pressureHpa,
                     takenAtMillis = data.takenAtMillis,
                 ),
-            ).onSuccess {
+            ).onSuccess { pendingId ->
                 // Saved on the phone: reset the form. The upload continues in the background.
                 _uiState.update {
                     CaptureUiState(
@@ -200,6 +212,8 @@ class CaptureViewModel(
                         pending = it.pending,
                         isOnline = it.isOnline,
                         lastPublishedTitle = state.title.trim(),
+                        lastPublishedPendingId = pendingId,
+                        lastPublishedSeenInQueue = it.pending.any { upload -> upload.id == pendingId },
                     )
                 }
             }.onFailure {

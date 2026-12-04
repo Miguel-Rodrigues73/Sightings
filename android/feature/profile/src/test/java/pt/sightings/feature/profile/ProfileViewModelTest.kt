@@ -134,4 +134,7 @@ private class FakeSightings : SightingRepository {
     override suspend fun refreshForYou() = Result.success(false)
     override suspend fun refreshSighting(id: Long) = Result.success(Unit)
     override suspend fun registerView(id: Long) = Unit
+    override fun observeByIds(ids: List<Long>): Flow<List<Sighting>> = cache
+    override suspend fun ensureCached(ids: List<Long>) = Result.success(Unit)
+    override suspend fun delete(id: Long) = Result.success(Unit)
 }

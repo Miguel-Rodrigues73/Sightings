@@ -41,6 +41,9 @@ data class SightingDetailUiState(
     /** On mobile data the screen shows the thumbnail instead of the full photo. */
     val isMetered: Boolean = false,
     val error: ErrorKind? = null,
+    val isDeleting: Boolean = false,
+    /** Set once the sighting was deleted: the screen closes itself. */
+    val isDeleted: Boolean = false,
 ) {
     val isLoggedIn: Boolean get() = currentUserId != null
     val isOwnSighting: Boolean get() = sighting != null && sighting.authorId == currentUserId
@@ -146,6 +149,17 @@ class SightingDetailViewModel(
     }
 
     fun onErrorShown() = _uiState.update { it.copy(error = null) }
+
+    /** Only offered for your own sightings (the server checks it too). */
+    fun onDelete() {
+        if (_uiState.value.isDeleting) return
+        _uiState.update { it.copy(isDeleting = true, error = null) }
+        viewModelScope.launch {
+            sightings.delete(sightingId)
+                .onSuccess { _uiState.update { it.copy(isDeleting = false, isDeleted = true) } }
+                .onFailure { e -> _uiState.update { it.copy(isDeleting = false, error = e.errorKind) } }
+        }
+    }
 
     private fun react(call: suspend () -> Result<Engagement>) {
         if (_uiState.value.isUpdatingReaction) return

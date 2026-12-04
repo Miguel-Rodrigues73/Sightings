@@ -42,6 +42,7 @@
     <string name="capture_publish_hint_offline">You\'re offline: it will be saved on your phone and published automatically when you\'re back online.</string>
     <string name="capture_publish_failed">Couldn\'t save this photo. Try taking or choosing it again.</string>
     <string name="capture_published">\"%1$s\" saved. It\'s being published and will appear in the feed in a moment.</string>
+    <string name="capture_published_live">Published ✓ \"%1$s\" is now in the feed.</string>
     <string name="capture_published_offline">\"%1$s\" saved on your phone. It will be published when you\'re back online.</string>
 
     <!-- Upload queue -->

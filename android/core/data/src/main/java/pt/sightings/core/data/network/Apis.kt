@@ -72,6 +72,9 @@ interface SightingsApi {
     @POST("api/sightings/{id}/views")
     suspend fun registerView(@Path("id") id: Long): Response<Unit>
 
+    @DELETE("api/sightings/{id}")
+    suspend fun delete(@Path("id") id: Long): Response<Unit>
+
     /** multipart/form-data: the photo file plus one text part per field (only fields that are set). */
     @Multipart
     @POST("api/sightings")
@@ -103,4 +106,28 @@ interface EngagementApi {
 
     @DELETE("api/engagement/sightings/{id}/like")
     suspend fun unlike(@Path("id") sightingId: Long): EngagementDto
+}
+
+/** lists-service: private, named favourite lists. */
+interface ListsApi {
+    @GET("api/lists")
+    suspend fun myLists(@Query("sighting_id") sightingId: Long? = null): List<ListSummaryDto>
+
+    @POST("api/lists")
+    suspend fun create(@Body body: ListNameRequest): ListSummaryDto
+
+    @GET("api/lists/{id}")
+    suspend fun detail(@Path("id") id: Long): ListDetailDto
+
+    @PATCH("api/lists/{id}")
+    suspend fun rename(@Path("id") id: Long, @Body body: ListNameRequest): ListSummaryDto
+
+    @DELETE("api/lists/{id}")
+    suspend fun delete(@Path("id") id: Long): Response<Unit>
+
+    @PUT("api/lists/{id}/items/{sightingId}")
+    suspend fun addItem(@Path("id") id: Long, @Path("sightingId") sightingId: Long): Response<Unit>
+
+    @DELETE("api/lists/{id}/items/{sightingId}")
+    suspend fun removeItem(@Path("id") id: Long, @Path("sightingId") sightingId: Long): Response<Unit>
 }

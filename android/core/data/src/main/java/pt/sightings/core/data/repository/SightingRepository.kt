@@ -40,6 +40,15 @@ interface SightingRepository {
 
     /** Counts a view. Best effort: failures are ignored. */
     suspend fun registerView(id: Long)
+
+    /** Sightings with these ids from the cache, in the given order (favourite lists). */
+    fun observeByIds(ids: List<Long>): Flow<List<Sighting>>
+
+    /** Downloads the ones not cached yet. */
+    suspend fun ensureCached(ids: List<Long>): Result<Unit>
+
+    /** Deletes your own sighting on the server and from the cache. */
+    suspend fun delete(id: Long): Result<Unit>
 }
 
 class OfflineFirstSightingRepository(
@@ -98,6 +107,27 @@ class OfflineFirstSightingRepository(
 
     override suspend fun registerView(id: Long) {
         withContext(ioDispatcher) { apiCall { api.registerView(id) } }
+    }
+
+    override fun observeByIds(ids: List<Long>): Flow<List<Sighting>> =
+        dao.observeByIds(ids).map { rows ->
+            val byId = rows.associateBy { it.id }
+            ids.mapNotNull { byId[it]?.toDomain() }
+        }
+
+    override suspend fun ensureCached(ids: List<Long>): Result<Unit> = withContext(ioDispatcher) {
+        apiCall {
+            val missing = ids - dao.cachedIds(ids).toSet()
+            missing.forEach { id -> refreshSighting(id) } // deleted ones are simply skipped
+        }
+    }
+
+    override suspend fun delete(id: Long): Result<Unit> = withContext(ioDispatcher) {
+        apiCall {
+            val response = api.delete(id)
+            if (!response.isSuccessful && response.code() != 404) throw retrofit2.HttpException(response)
+            dao.delete(id)
+        }
     }
 
     private companion object {

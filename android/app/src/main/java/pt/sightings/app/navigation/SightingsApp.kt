@@ -42,6 +42,12 @@ import pt.sightings.feature.auth.RegisterRoute
 import pt.sightings.feature.auth.RegisterViewModel
 import pt.sightings.feature.feed.FeedRoute
 import pt.sightings.feature.feed.FeedViewModel
+import pt.sightings.feature.lists.ListDetailRoute
+import pt.sightings.feature.lists.ListDetailViewModel
+import pt.sightings.feature.lists.MyListsRoute
+import pt.sightings.feature.lists.MyListsViewModel
+import pt.sightings.feature.lists.SaveToListRoute
+import pt.sightings.feature.lists.SaveToListViewModel
 import pt.sightings.feature.profile.EditProfileRoute
 import pt.sightings.feature.profile.EditProfileViewModel
 import pt.sightings.feature.profile.PeopleMode
@@ -64,6 +70,9 @@ import pt.sightings.feature.sighting.SightingDetailViewModel
 @Serializable data class UserProfileDestination(val userId: Long)
 @Serializable data class FollowersDestination(val userId: Long)
 @Serializable data class FollowingDestination(val userId: Long)
+@Serializable data object MyListsDestination
+@Serializable data class ListDetailDestination(val listId: Long)
+@Serializable data class SaveToListDestination(val sightingId: Long)
 
 private data class TopLevelItem(
     val route: Any,
@@ -149,6 +158,7 @@ fun SightingsApp(container: AppContainer) {
                     onBack = { navController.navigateUp() },
                     onLoginRequired = openLogin,
                     onAuthorClick = openUser,
+                    onSaveToList = { sightingId -> navController.navigate(SaveToListDestination(sightingId)) },
                 )
             }
             composable<CaptureDestination> {
@@ -177,6 +187,7 @@ fun SightingsApp(container: AppContainer) {
                     onFollowersClick = { id -> navController.navigate(FollowersDestination(id)) },
                     onFollowingClick = { id -> navController.navigate(FollowingDestination(id)) },
                     onEditProfile = { navController.navigate(EditProfileDestination) },
+                    onMyLists = { navController.navigate(MyListsDestination) },
                     onLogin = openLogin,
                     onCreateAccount = { navController.navigate(RegisterDestination) },
                 )
@@ -191,6 +202,7 @@ fun SightingsApp(container: AppContainer) {
                     onFollowersClick = { id -> navController.navigate(FollowersDestination(id)) },
                     onFollowingClick = { id -> navController.navigate(FollowingDestination(id)) },
                     onEditProfile = { navController.navigate(EditProfileDestination) },
+                    onMyLists = { navController.navigate(MyListsDestination) },
                     onLogin = openLogin,
                     onCreateAccount = { navController.navigate(RegisterDestination) },
                 )
@@ -224,6 +236,32 @@ fun SightingsApp(container: AppContainer) {
                     viewModel = viewModel(factory = PeopleViewModel.factory(PeopleMode.FOLLOWING, userId, container.userRepository)),
                     onBack = { navController.navigateUp() },
                     onUserClick = openUser,
+                )
+            }
+
+            // --- favourite lists ----------------------------------------------------------------
+            composable<MyListsDestination> {
+                MyListsRoute(
+                    viewModel = viewModel(factory = MyListsViewModel.factory(container.listsRepository)),
+                    onBack = { navController.navigateUp() },
+                    onOpenList = { id -> navController.navigate(ListDetailDestination(id)) },
+                )
+            }
+            composable<ListDetailDestination> { entry ->
+                val listId = entry.toRoute<ListDetailDestination>().listId
+                ListDetailRoute(
+                    viewModel = viewModel(
+                        factory = ListDetailViewModel.factory(listId, container.listsRepository, container.sightingRepository),
+                    ),
+                    onBack = { navController.navigateUp() },
+                    onSightingClick = openSighting,
+                )
+            }
+            composable<SaveToListDestination> { entry ->
+                val sightingId = entry.toRoute<SaveToListDestination>().sightingId
+                SaveToListRoute(
+                    viewModel = viewModel(factory = SaveToListViewModel.factory(sightingId, container.listsRepository)),
+                    onDone = { navController.navigateUp() },
                 )
             }
 

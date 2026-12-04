@@ -104,3 +104,21 @@ data class CommentRequest(val text: String)
 
 @Serializable
 data class RatingRequest(val stars: Int)
+
+@Serializable
+data class ListSummaryDto(
+    val id: Long,
+    val name: String,
+    @SerialName("item_count") val itemCount: Int = 0,
+    val contains: Boolean? = null,
+)
+
+@Serializable
+data class ListDetailDto(
+    val id: Long,
+    val name: String,
+    @SerialName("sighting_ids") val sightingIds: List<Long> = emptyList(),
+)
+
+@Serializable
+data class ListNameRequest(val name: String)

@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -186,7 +186,7 @@ fun CaptureScreen(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            state.lastPublishedTitle?.let { PublishedCard(it, state.isOnline) }
+            state.lastPublishedTitle?.let { PublishedCard(it, state.isOnline, state.isLastPublishedLive) }
             state.message?.let { message ->
                 LaunchedEffect(message) { kotlinx.coroutines.delay(4000); onMessageShown() }
                 NoticeCard(
@@ -221,10 +221,10 @@ fun CaptureScreen(
                 AsyncImage(
                     model = photo,
                     contentDescription = stringResource(R.string.capture_preview),
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit, // the whole photo, portrait or landscape
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(4f / 3f)
+                        .heightIn(min = 200.dp, max = 420.dp)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -409,9 +409,16 @@ private fun PendingUploads(
 }
 
 @Composable
-private fun PublishedCard(title: String, isOnline: Boolean) {
+private fun PublishedCard(title: String, isOnline: Boolean, isLive: Boolean) {
     NoticeCard(
-        text = stringResource(if (isOnline) R.string.capture_published else R.string.capture_published_offline, title),
+        text = stringResource(
+            when {
+                isLive -> R.string.capture_published_live
+                isOnline -> R.string.capture_published
+                else -> R.string.capture_published_offline
+            },
+            title,
+        ),
         isWarning = false,
     )
 }

@@ -87,6 +87,12 @@ abstract class SightingDao {
     @Query("SELECT * FROM sightings WHERE id = :id")
     abstract fun observe(id: Long): Flow<SightingEntity?>
 
+    @Query("SELECT * FROM sightings WHERE id IN (:ids)")
+    abstract fun observeByIds(ids: List<Long>): Flow<List<SightingEntity>>
+
+    @Query("SELECT id FROM sightings WHERE id IN (:ids)")
+    abstract suspend fun cachedIds(ids: List<Long>): List<Long>
+
     @Upsert
     abstract suspend fun upsertAll(items: List<SightingEntity>)
 

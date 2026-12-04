@@ -64,6 +64,7 @@ fun ProfileRoute(
     onFollowersClick: (Long) -> Unit,
     onFollowingClick: (Long) -> Unit,
     onEditProfile: () -> Unit,
+    onMyLists: () -> Unit,
     onLogin: () -> Unit,
     onCreateAccount: () -> Unit,
     modifier: Modifier = Modifier,
@@ -82,6 +83,7 @@ fun ProfileRoute(
         onFollowersClick = onFollowersClick,
         onFollowingClick = onFollowingClick,
         onEditProfile = onEditProfile,
+        onMyLists = onMyLists,
         onLogin = onLogin,
         onCreateAccount = onCreateAccount,
         modifier = modifier,
@@ -101,6 +103,7 @@ fun ProfileScreen(
     onFollowersClick: (Long) -> Unit,
     onFollowingClick: (Long) -> Unit,
     onEditProfile: () -> Unit,
+    onMyLists: () -> Unit,
     onLogin: () -> Unit,
     onCreateAccount: () -> Unit,
     modifier: Modifier = Modifier,
@@ -152,6 +155,7 @@ fun ProfileScreen(
                         onToggleFollow = onToggleFollow,
                         onFollowersClick = onFollowersClick,
                         onFollowingClick = onFollowingClick,
+                        onMyLists = onMyLists,
                     )
                 }
                 if (state.sightings.isEmpty()) {
@@ -178,6 +182,7 @@ private fun ProfileHeader(
     onToggleFollow: () -> Unit,
     onFollowersClick: (Long) -> Unit,
     onFollowingClick: (Long) -> Unit,
+    onMyLists: () -> Unit,
 ) {
     val user = state.user ?: return
     val resources = LocalContext.current.resources
@@ -209,7 +214,11 @@ private fun ProfileHeader(
                 Text(stringResource(R.string.following_count, user.followingCount))
             }
         }
-        if (!state.isOwnProfile) {
+        if (state.isOwnProfile) {
+            OutlinedButton(onClick = onMyLists, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.action_my_lists))
+            }
+        } else {
             val enabled = state.isOnline && !state.isFollowBusy
             if (user.isFollowing == true) {
                 OutlinedButton(onClick = onToggleFollow, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
@@ -283,7 +292,7 @@ private fun ProfilePreview() {
                 user = User(2, "ana_birds", "Birdwatcher from Porto.", listOf(Category.BIRD, Category.HERP), 12, 3, false),
             ),
             showBack = true, onBack = {}, onRefresh = {}, onToggleFollow = {}, onLogout = {}, onSightingClick = {},
-            onFollowersClick = {}, onFollowingClick = {}, onEditProfile = {}, onLogin = {}, onCreateAccount = {},
+            onFollowersClick = {}, onFollowingClick = {}, onEditProfile = {}, onMyLists = {}, onLogin = {}, onCreateAccount = {},
         )
     }
 }

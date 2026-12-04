@@ -12,3 +12,7 @@
 - [ ] Install the final version on the phone the evening before
 - [ ] Start Docker + `docker compose up` 10 minutes early; plug in the phone; `adb reverse`
 - [ ] Demo video ready as a backup
+
+## Polish backlog (found while testing; do on polish day if time allows)
+- [ ] Landscape layout: feed is unusable sideways (top bar, tabs and chips take the whole height) → two-column grid when wide
+- [ ] View farming: opening your own sighting repeatedly inflates its views → don't count the author's own views, and count each user at most once per sighting per day

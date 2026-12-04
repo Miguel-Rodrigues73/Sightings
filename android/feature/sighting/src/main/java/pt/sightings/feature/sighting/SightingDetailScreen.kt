@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,7 +43,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -75,10 +81,12 @@ fun SightingDetailRoute(
     onBack: () -> Unit,
     onLoginRequired: () -> Unit,
     onAuthorClick: (Long) -> Unit,
+    onSaveToList: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    LaunchedEffect(state.isDeleted) { if (state.isDeleted) onBack() }
     SightingDetailScreen(
         state = state,
         onBack = onBack,
@@ -92,6 +100,8 @@ fun SightingDetailRoute(
         onAuthorClick = onAuthorClick,
         onShare = { sighting -> shareSighting(context, sighting) },
         onOpenMap = { sighting -> openInMaps(context, sighting) },
+        onSaveToList = { id -> if (state.isLoggedIn) onSaveToList(id) else onLoginRequired() },
+        onDelete = viewModel::onDelete,
         modifier = modifier,
     )
 }
@@ -111,8 +121,22 @@ fun SightingDetailScreen(
     onAuthorClick: (Long) -> Unit,
     onShare: (Sighting) -> Unit,
     onOpenMap: (Sighting) -> Unit,
+    onSaveToList: (Long) -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.delete_title)) },
+            text = { Text(stringResource(R.string.delete_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(state.sighting?.title.orEmpty(), maxLines = 1) },
@@ -123,8 +147,16 @@ fun SightingDetailScreen(
             },
             actions = {
                 state.sighting?.let { sighting ->
+                    IconButton(onClick = { onSaveToList(sighting.id) }, enabled = state.isOnline) {
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.cd_save_to_list))
+                    }
                     IconButton(onClick = { onShare(sighting) }) {
                         Icon(Icons.Default.Share, contentDescription = stringResource(R.string.cd_share))
+                    }
+                    if (state.isOwnSighting) {
+                        IconButton(onClick = { confirmDelete = true }, enabled = state.isOnline && !state.isDeleting) {
+                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete))
+                        }
                     }
                 }
             },
@@ -228,10 +260,11 @@ private fun Photo(sighting: Sighting, useThumbnail: Boolean) {
                 .crossfade(true)
                 .build(),
             contentDescription = sighting.title,
-            contentScale = ContentScale.Crop,
+            // Fit, not Crop: portrait photos are shown whole (lists and grids use cropped thumbnails).
+            contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(4f / 3f)
+                .heightIn(min = 200.dp, max = 520.dp)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
         if (useThumbnail) {
@@ -510,7 +543,7 @@ private fun DetailPreview() {
             ),
             onBack = {}, onRefresh = {}, onRate = {}, onToggleLike = {}, onCommentDraftChange = {},
             onPostComment = {}, onDeleteComment = {}, onLoginRequired = {}, onAuthorClick = {},
-            onShare = {}, onOpenMap = {},
+            onShare = {}, onOpenMap = {}, onSaveToList = {}, onDelete = {},
         )
     }
 }

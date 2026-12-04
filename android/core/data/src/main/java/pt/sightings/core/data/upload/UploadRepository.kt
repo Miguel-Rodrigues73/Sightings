@@ -39,8 +39,11 @@ data class UploadOutcome(val publishedTitles: List<String>, val retryLater: Bool
 interface UploadRepository {
     fun observePending(): Flow<List<PendingUpload>>
 
-    /** Saves the draft locally and schedules the upload. Fails only if the photo can't be read. */
-    suspend fun enqueue(draft: SightingDraft): Result<Unit>
+    /**
+     * Saves the draft locally and schedules the upload. Returns the pending upload's id (it
+     * disappears from [observePending] once published). Fails only if the photo can't be read.
+     */
+    suspend fun enqueue(draft: SightingDraft): Result<Long>
 
     suspend fun retry(id: Long)
 
@@ -64,7 +67,7 @@ class OfflineFirstUploadRepository(
     override fun observePending(): Flow<List<PendingUpload>> =
         uploadDao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
-    override suspend fun enqueue(draft: SightingDraft): Result<Unit> = withContext(ioDispatcher) {
+    override suspend fun enqueue(draft: SightingDraft): Result<Long> = withContext(ioDispatcher) {
         apiCall {
             // Copy the original bytes (keeps EXIF orientation; the server rotates and resizes).
             val target = File(uploadsDir, "${UUID.randomUUID()}.jpg")
@@ -72,7 +75,7 @@ class OfflineFirstUploadRepository(
                 requireNotNull(input) { "Photo not readable" }
                 target.outputStream().use { output -> input.copyTo(output) }
             }
-            uploadDao.insert(
+            val id = uploadDao.insert(
                 PendingUploadEntity(
                     title = draft.title.trim(),
                     description = draft.description.trim(),
@@ -90,6 +93,7 @@ class OfflineFirstUploadRepository(
                 ),
             )
             UploadScheduler.schedule(context)
+            id
         }
     }
 

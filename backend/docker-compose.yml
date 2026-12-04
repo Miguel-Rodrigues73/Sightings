@@ -2,7 +2,7 @@
 # Gateway: http://localhost:8080   (Android emulator: http://10.0.2.2:8080)
 #
 # One service = one API container + one database container (database-per-service).
-# The remaining services (lists, messages, notifications, stats) are added
+# The remaining services (messages, notifications, stats) are added
 # as they are built; the gateway already routes to them and answers 503 until they exist.
 
 name: sightings
@@ -117,8 +117,37 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # --- lists-service ---------------------------------------------------------------------
+  lists-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_USER: lists
+      POSTGRES_DB: lists
+    volumes:
+      - lists-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lists -d lists"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  lists:
+    build:
+      context: .
+      dockerfile: services/lists/Dockerfile
+    environment:
+      <<: *service-env
+      SERVICE_NAME: lists
+      DATABASE_URL: postgresql+psycopg://lists:${DB_PASSWORD}@lists-db:5432/lists
+    depends_on:
+      lists-db:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   users-db-data:
   sightings-db-data:
   sightings-media:
   engagement-db-data:
+  lists-db-data:

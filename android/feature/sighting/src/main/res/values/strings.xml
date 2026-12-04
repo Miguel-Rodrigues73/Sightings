@@ -6,6 +6,11 @@
     <string name="cd_unlike">Remove like</string>
     <string name="cd_delete_comment">Delete comment</string>
     <string name="cd_send_comment">Send comment</string>
+    <string name="cd_save_to_list">Save to list</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="delete_title">Delete this sighting?</string>
+    <string name="delete_body">It will be removed for everyone, with its photo. This can\'t be undone.</string>
 
     <string name="detail_not_found">This sighting was deleted.</string>
     <string name="detail_not_cached">This sighting isn\'t saved on this device. Connect to the internet to open it.</string>

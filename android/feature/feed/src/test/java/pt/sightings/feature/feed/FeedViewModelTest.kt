@@ -136,6 +136,12 @@ private class FakeSightingRepository(initial: List<Sighting>) : SightingReposito
     override suspend fun refreshSighting(id: Long): Result<Unit> = Result.success(Unit)
 
     override suspend fun registerView(id: Long) = Unit
+
+    override fun observeByIds(ids: List<Long>): Flow<List<Sighting>> = cache.map { list -> list.filter { it.id in ids } }
+
+    override suspend fun ensureCached(ids: List<Long>): Result<Unit> = Result.success(Unit)
+
+    override suspend fun delete(id: Long): Result<Unit> = Result.success(Unit)
 }
 
 private fun sighting(id: Long, category: Category) = Sighting(

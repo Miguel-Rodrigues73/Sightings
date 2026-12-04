@@ -15,6 +15,7 @@
     <string name="action_login">Log in</string>
     <string name="action_create_account">Create account</string>
     <string name="action_save">Save</string>
+    <string name="action_my_lists">My lists</string>
 
     <string name="people_search_title">Find people</string>
     <string name="people_followers_title">Followers</string>
