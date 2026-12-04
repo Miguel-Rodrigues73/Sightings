@@ -4,6 +4,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -20,8 +21,26 @@ interface UsersApi {
     @GET("api/users/me")
     suspend fun me(): UserDto
 
+    @PATCH("api/users/me")
+    suspend fun updateMe(@Body body: UpdateMeRequest): UserDto
+
     @GET("api/users/{id}")
     suspend fun user(@Path("id") id: Long): UserDto
+
+    @GET("api/users")
+    suspend fun search(@Query("q") query: String, @Query("limit") limit: Int = 30): List<UserSummaryDto>
+
+    @GET("api/users/{id}/followers")
+    suspend fun followers(@Path("id") id: Long): List<UserSummaryDto>
+
+    @GET("api/users/{id}/following")
+    suspend fun following(@Path("id") id: Long): List<UserSummaryDto>
+
+    @POST("api/users/{id}/follow")
+    suspend fun follow(@Path("id") id: Long): Response<Unit>
+
+    @DELETE("api/users/{id}/follow")
+    suspend fun unfollow(@Path("id") id: Long): Response<Unit>
 }
 
 /** sightings-service, reached through the gateway. Null query values are left out. */

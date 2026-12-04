@@ -156,6 +156,8 @@ async def create_sighting(
 ) -> SightingOut:
     if category not in CATEGORIES:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Unknown category {category}")
+    if not title.strip():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Title is empty")
     photo_name, thumb_name = await save_photo(photo)
     sighting = Sighting(
         author_id=me.id,

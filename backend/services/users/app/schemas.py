@@ -20,6 +20,14 @@ class RegisterIn(BaseModel):
 
     _interests = field_validator("interests")(_check_categories)
 
+    @field_validator("password")
+    @classmethod
+    def password_fits_bcrypt(cls, value: str) -> str:
+        # bcrypt only uses the first 72 *bytes*; accented characters take 2 bytes each.
+        if len(value.encode()) > 72:
+            raise ValueError("Password too long")
+        return value
+
 
 class LoginIn(BaseModel):
     username: str

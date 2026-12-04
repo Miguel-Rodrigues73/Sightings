@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
@@ -24,10 +25,15 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -48,6 +54,7 @@ import pt.sightings.core.ui.theme.SightingsTheme
 fun FeedRoute(
     viewModel: FeedViewModel,
     onSightingClick: (Long) -> Unit,
+    onFindPeople: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -59,6 +66,7 @@ fun FeedRoute(
         onSortSelected = viewModel::onSortSelected,
         onRefresh = viewModel::refresh,
         onSightingClick = onSightingClick,
+        onFindPeople = onFindPeople,
         modifier = modifier,
     )
 }
@@ -74,11 +82,30 @@ fun FeedScreen(
     onSortSelected: (SortOrder) -> Unit,
     onRefresh: () -> Unit,
     onSightingClick: (Long) -> Unit,
+    onFindPeople: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // One scroll position per tab. Changing filters jumps Explore to the top, but coming back
+    // from a sighting keeps the position (the handled signal survives leaving the screen).
+    val forYouListState = rememberLazyListState()
+    val exploreListState = rememberLazyListState()
+    var handledScrollSignal by rememberSaveable { mutableIntStateOf(state.scrollToTopSignal) }
+    LaunchedEffect(state.scrollToTopSignal) {
+        if (state.scrollToTopSignal != handledScrollSignal) {
+            exploreListState.scrollToItem(0)
+            handledScrollSignal = state.scrollToTopSignal
+        }
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.feed_title)) },
+            actions = {
+                TextButton(onClick = onFindPeople) {
+                    Icon(Icons.Default.Search, contentDescription = null)
+                    Text(stringResource(R.string.action_find_people), modifier = Modifier.padding(start = 4.dp))
+                }
+            },
             windowInsets = WindowInsets(0, 0, 0, 0), // the app Scaffold already handles insets
         )
         TabRow(selectedTabIndex = state.tab.ordinal) {
@@ -105,6 +132,7 @@ fun FeedScreen(
             modifier = Modifier.weight(1f),
         ) {
             LazyColumn(
+                state = if (state.tab == FeedTab.FOR_YOU) forYouListState else exploreListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -130,7 +158,9 @@ fun FeedScreen(
                         }
                     }
                 }
-                items(state.items, key = { it.id }) { sighting ->
+                // No item keys on purpose: when the order changes, the list keeps its index (top)
+                // instead of following the post you were looking at.
+                items(state.items) { sighting ->
                     SightingCard(sighting, onClick = { onSightingClick(sighting.id) })
                 }
             }
@@ -212,7 +242,7 @@ private fun FeedScreenEmptyPreview() {
         FeedScreen(
             state = FeedUiState(tab = FeedTab.EXPLORE, isOnline = false),
             onTabSelected = {}, onQueryChange = {}, onCategorySelected = {}, onSortSelected = {},
-            onRefresh = {}, onSightingClick = {},
+            onRefresh = {}, onSightingClick = {}, onFindPeople = {},
         )
     }
 }

@@ -56,6 +56,9 @@ data class User(
     val isFollowing: Boolean?,
 )
 
+/** A user in a list (search results, followers, following). */
+data class UserSummary(val id: Long, val username: String, val bio: String)
+
 data class Session(val token: String, val userId: Long, val username: String)
 
 data class NetworkStatus(val isOnline: Boolean, val isMetered: Boolean)

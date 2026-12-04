@@ -7,10 +7,12 @@ import pt.sightings.core.data.model.Engagement
 import pt.sightings.core.data.model.Sighting
 import pt.sightings.core.data.model.SightingSource
 import pt.sightings.core.data.model.User
+import pt.sightings.core.data.model.UserSummary
 import pt.sightings.core.data.network.CommentDto
 import pt.sightings.core.data.network.EngagementDto
 import pt.sightings.core.data.network.SightingDto
 import pt.sightings.core.data.network.UserDto
+import pt.sightings.core.data.network.UserSummaryDto
 import java.time.OffsetDateTime
 
 internal fun SightingDto.toEntity(baseUrl: String) = SightingEntity(
@@ -97,3 +99,5 @@ internal fun CommentDto.toDomain() = Comment(
     text = text,
     createdAtMillis = parseInstant(createdAt),
 )
+
+internal fun UserSummaryDto.toDomain() = UserSummary(id = id, username = username, bio = bio)

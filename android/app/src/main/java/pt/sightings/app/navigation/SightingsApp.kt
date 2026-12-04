@@ -31,23 +31,34 @@ import kotlinx.serialization.Serializable
 import pt.sightings.app.AppContainer
 import pt.sightings.app.R
 import pt.sightings.app.ui.CapturePlaceholder
-import pt.sightings.app.ui.ProfilePlaceholder
 import pt.sightings.feature.auth.LoginRoute
 import pt.sightings.feature.auth.LoginViewModel
 import pt.sightings.feature.auth.RegisterRoute
 import pt.sightings.feature.auth.RegisterViewModel
 import pt.sightings.feature.feed.FeedRoute
 import pt.sightings.feature.feed.FeedViewModel
+import pt.sightings.feature.profile.EditProfileRoute
+import pt.sightings.feature.profile.EditProfileViewModel
+import pt.sightings.feature.profile.PeopleMode
+import pt.sightings.feature.profile.PeopleRoute
+import pt.sightings.feature.profile.PeopleViewModel
+import pt.sightings.feature.profile.ProfileRoute
+import pt.sightings.feature.profile.ProfileViewModel
 import pt.sightings.feature.sighting.SightingDetailRoute
 import pt.sightings.feature.sighting.SightingDetailViewModel
 
 // Type-safe routes: arguments are checked by the compiler instead of parsed from strings.
 @Serializable data object FeedDestination
 @Serializable data object CaptureDestination
-@Serializable data object ProfileDestination
+@Serializable data object ProfileDestination // the "my profile" tab
 @Serializable data object LoginDestination
 @Serializable data object RegisterDestination
+@Serializable data object EditProfileDestination
+@Serializable data object PeopleSearchDestination
 @Serializable data class SightingDestination(val id: Long)
+@Serializable data class UserProfileDestination(val userId: Long)
+@Serializable data class FollowersDestination(val userId: Long)
+@Serializable data class FollowingDestination(val userId: Long)
 
 private data class TopLevelItem(
     val route: Any,
@@ -74,6 +85,10 @@ fun SightingsApp(container: AppContainer) {
     val destination = backStackEntry?.destination
     val showBottomBar = topLevelItems.any { item -> destination?.hierarchy?.any { it.hasRoute(item.route::class) } == true }
 
+    val openSighting: (Long) -> Unit = { id -> navController.navigate(SightingDestination(id)) }
+    val openUser: (Long) -> Unit = { id -> navController.navigate(UserProfileDestination(id)) }
+    val openLogin: () -> Unit = { navController.navigate(LoginDestination) }
+
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
@@ -83,7 +98,7 @@ fun SightingsApp(container: AppContainer) {
                             selected = destination?.hierarchy?.any { it.hasRoute(item.route::class) } == true,
                             onClick = {
                                 if (item.requiresLogin && session == null) {
-                                    navController.navigate(LoginDestination)
+                                    openLogin()
                                 } else {
                                     navController.navigateTopLevel(item.route)
                                 }
@@ -110,7 +125,8 @@ fun SightingsApp(container: AppContainer) {
                             networkStatus = container.connectivity.status,
                         ),
                     ),
-                    onSightingClick = { id -> navController.navigate(SightingDestination(id)) },
+                    onSightingClick = openSighting,
+                    onFindPeople = { navController.navigate(PeopleSearchDestination) },
                 )
             }
             composable<SightingDestination> { entry ->
@@ -126,19 +142,75 @@ fun SightingsApp(container: AppContainer) {
                         ),
                     ),
                     onBack = { navController.navigateUp() },
-                    onLoginRequired = { navController.navigate(LoginDestination) },
-                    onAuthorClick = { /* user profiles arrive in step 3 */ },
+                    onLoginRequired = openLogin,
+                    onAuthorClick = openUser,
                 )
             }
             composable<CaptureDestination> {
                 CapturePlaceholder()
             }
+
+            // --- profiles ---------------------------------------------------------------------
             composable<ProfileDestination> {
-                ProfilePlaceholder(
-                    authRepository = container.authRepository,
-                    onLogin = { navController.navigate(LoginDestination) },
+                ProfileRoute(
+                    viewModel = profileViewModel(container, targetUserId = null),
+                    showBack = false,
+                    onBack = {},
+                    onSightingClick = openSighting,
+                    onFollowersClick = { id -> navController.navigate(FollowersDestination(id)) },
+                    onFollowingClick = { id -> navController.navigate(FollowingDestination(id)) },
+                    onEditProfile = { navController.navigate(EditProfileDestination) },
+                    onLogin = openLogin,
+                    onCreateAccount = { navController.navigate(RegisterDestination) },
                 )
             }
+            composable<UserProfileDestination> { entry ->
+                val userId = entry.toRoute<UserProfileDestination>().userId
+                ProfileRoute(
+                    viewModel = profileViewModel(container, targetUserId = userId),
+                    showBack = true,
+                    onBack = { navController.navigateUp() },
+                    onSightingClick = openSighting,
+                    onFollowersClick = { id -> navController.navigate(FollowersDestination(id)) },
+                    onFollowingClick = { id -> navController.navigate(FollowingDestination(id)) },
+                    onEditProfile = { navController.navigate(EditProfileDestination) },
+                    onLogin = openLogin,
+                    onCreateAccount = { navController.navigate(RegisterDestination) },
+                )
+            }
+            composable<EditProfileDestination> {
+                EditProfileRoute(
+                    viewModel = viewModel(
+                        factory = EditProfileViewModel.factory(container.userRepository, container.authRepository),
+                    ),
+                    onDone = { navController.navigateUp() },
+                )
+            }
+            composable<PeopleSearchDestination> {
+                PeopleRoute(
+                    viewModel = viewModel(factory = PeopleViewModel.factory(PeopleMode.SEARCH, null, container.userRepository)),
+                    onBack = { navController.navigateUp() },
+                    onUserClick = openUser,
+                )
+            }
+            composable<FollowersDestination> { entry ->
+                val userId = entry.toRoute<FollowersDestination>().userId
+                PeopleRoute(
+                    viewModel = viewModel(factory = PeopleViewModel.factory(PeopleMode.FOLLOWERS, userId, container.userRepository)),
+                    onBack = { navController.navigateUp() },
+                    onUserClick = openUser,
+                )
+            }
+            composable<FollowingDestination> { entry ->
+                val userId = entry.toRoute<FollowingDestination>().userId
+                PeopleRoute(
+                    viewModel = viewModel(factory = PeopleViewModel.factory(PeopleMode.FOLLOWING, userId, container.userRepository)),
+                    onBack = { navController.navigateUp() },
+                    onUserClick = openUser,
+                )
+            }
+
+            // --- auth -------------------------------------------------------------------------
             composable<LoginDestination> {
                 LoginRoute(
                     viewModel = viewModel(factory = LoginViewModel.factory(container.authRepository)),
@@ -158,6 +230,17 @@ fun SightingsApp(container: AppContainer) {
         }
     }
 }
+
+@Composable
+private fun profileViewModel(container: AppContainer, targetUserId: Long?): ProfileViewModel = viewModel(
+    factory = ProfileViewModel.factory(
+        targetUserId = targetUserId,
+        users = container.userRepository,
+        sightings = container.sightingRepository,
+        auth = container.authRepository,
+        networkStatus = container.connectivity.status,
+    ),
+)
 
 /** Standard bottom-bar behaviour: one copy of each tab, state saved when switching. */
 private fun NavHostController.navigateTopLevel(route: Any) {

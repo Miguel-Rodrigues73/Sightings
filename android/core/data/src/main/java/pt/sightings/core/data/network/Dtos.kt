@@ -31,6 +31,13 @@ data class UserDto(
 data class AuthResponseDto(val token: String, val user: UserDto)
 
 @Serializable
+data class UserSummaryDto(val id: Long, val username: String, val bio: String = "")
+
+/** Only the fields that are set are sent (Json explicitNulls = false). */
+@Serializable
+data class UpdateMeRequest(val bio: String? = null, val interests: List<String>? = null)
+
+@Serializable
 data class SightingDto(
     val id: Long,
     @SerialName("author_id") val authorId: Long,

@@ -128,6 +128,11 @@ private class FakeSightingRepository(initial: List<Sighting>) : SightingReposito
         return failWith?.let { Result.failure(it) } ?: Result.success(personalized)
     }
 
+    override fun observeByAuthor(authorId: Long): Flow<List<Sighting>> =
+        cache.map { list -> list.filter { it.authorId == authorId } }
+
+    override suspend fun refreshByAuthor(authorId: Long): Result<Unit> = Result.success(Unit)
+
     override suspend fun refreshSighting(id: Long): Result<Unit> = Result.success(Unit)
 
     override suspend fun registerView(id: Long) = Unit

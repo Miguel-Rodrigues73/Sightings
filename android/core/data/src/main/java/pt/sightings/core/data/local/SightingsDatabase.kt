@@ -80,11 +80,17 @@ abstract class SightingDao {
     )
     abstract fun observeForYou(): Flow<List<SightingEntity>>
 
+    @Query("SELECT * FROM sightings WHERE authorId = :authorId ORDER BY createdAt DESC")
+    abstract fun observeByAuthor(authorId: Long): Flow<List<SightingEntity>>
+
     @Query("SELECT * FROM sightings WHERE id = :id")
     abstract fun observe(id: Long): Flow<SightingEntity?>
 
     @Upsert
     abstract suspend fun upsertAll(items: List<SightingEntity>)
+
+    @Query("DELETE FROM sightings WHERE id = :id")
+    abstract suspend fun delete(id: Long)
 
     @Query("DELETE FROM for_you_feed")
     abstract suspend fun clearForYou()

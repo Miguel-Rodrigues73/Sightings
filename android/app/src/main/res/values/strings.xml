@@ -6,9 +6,5 @@
     <string name="nav_capture">Post</string>
     <string name="nav_profile">Profile</string>
 
-    <string name="placeholder_capture">Capturing sightings arrives on day 3: camera, GPS and compass.</string>
-    <string name="placeholder_profile_logged_in">Logged in as %1$s</string>
-    <string name="placeholder_profile_next">Full profiles, follows and the stats dashboard come next.</string>
-    <string name="action_logout">Log out</string>
-    <string name="action_login">Log in</string>
+    <string name="placeholder_capture">Posting sightings arrives in the next step: camera, gallery, GPS and compass.</string>
 </resources>

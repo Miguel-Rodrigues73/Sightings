@@ -10,9 +10,11 @@ import pt.sightings.core.data.network.NetworkModule
 import pt.sightings.core.data.repository.AuthRepository
 import pt.sightings.core.data.repository.DefaultAuthRepository
 import pt.sightings.core.data.repository.DefaultEngagementRepository
+import pt.sightings.core.data.repository.DefaultUserRepository
 import pt.sightings.core.data.repository.EngagementRepository
 import pt.sightings.core.data.repository.OfflineFirstSightingRepository
 import pt.sightings.core.data.repository.SightingRepository
+import pt.sightings.core.data.repository.UserRepository
 import pt.sightings.core.data.session.SessionStore
 
 /**
@@ -40,4 +42,6 @@ class AppContainer(context: Context) {
     )
 
     val engagementRepository: EngagementRepository = DefaultEngagementRepository(network.engagementApi)
+
+    val userRepository: UserRepository = DefaultUserRepository(network.usersApi)
 }

@@ -10,16 +10,34 @@ android/    the Android Studio project (open THIS folder in Android Studio)
 docs/       specification (base for the report)
 ```
 
-## Status (day 0)
+## Status
 
-| Part | State |
+| Step | State |
 |---|---|
-| users-service, sightings-service | Done and tested (automated tests + end-to-end run) |
-| Gateway + docker-compose | Written; **first Docker run happens on your machine** |
-| Android skeleton | Written, **not compiled yet** (no Android SDK where it was written) |
-| App flow working today | Register/login, visitor mode, For you / Popular feed, Explore with search + category filter + sort, offline cache + offline banner, basic detail screen |
+| 1. Backend core (users, sightings, gateway) + app skeleton, feeds, offline cache | ✅ done, tested on device |
+| 2. Engagement (comments, 0–5 ratings, likes) + sighting detail, share, maps | ✅ done, tested on device |
+| 3. Profiles, follow/unfollow, followers/following, user search, edit profile | written, to test |
+| 4. Capture: camera, gallery import, GPS, compass, light, upload | next |
+| 5+. Lists, messages + sharing to users, notifications, stats dashboard | planned |
 
-## Day 1 setup (about 1–2 hours)
+## Every work session
+
+1. Docker Desktop open → in `backend/`: `docker compose up` (add `--build` when backend code changed)
+2. Plug in the phone → `& "C:\Android\SDK\platform-tools\adb.exe" reverse tcp:8080 tcp:8080`
+3. Android Studio → select the phone → Run ▶
+4. When something works: `git add .` → `git commit -m "..."` → `git push`
+
+The phone reaches the backend through the USB cable (`adb reverse`), configured by
+`sightings.baseUrl=http://localhost:8080/` in `android/local.properties` (not committed).
+Without that line the app uses `http://10.0.2.2:8080/` (the emulator's address for the laptop).
+
+### Resetting the demo data
+
+`docker compose down -v` wipes every database. Afterwards run `python scripts/seed.py` again,
+and on the phone clear the app's data (Settings → Apps → Sightings → Storage → Clear data) so
+no old cached sightings or old logins remain.
+
+## First-time setup (already done on the main laptop)
 
 ### 1. Install
 

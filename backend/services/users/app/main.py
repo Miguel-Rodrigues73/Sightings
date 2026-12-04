@@ -33,7 +33,10 @@ def _hash(password: str) -> str:
 
 
 def _verify(password: str, password_hash: str) -> bool:
-    return bcrypt.checkpw(password.encode(), password_hash.encode())
+    encoded = password.encode()
+    if len(encoded) > 72:  # can never match (registration refuses these) and bcrypt would raise
+        return False
+    return bcrypt.checkpw(encoded, password_hash.encode())
 
 
 def _get_user_or_404(session: Session, user_id: int) -> User:

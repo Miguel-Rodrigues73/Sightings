@@ -48,6 +48,8 @@ data class FeedUiState(
     val isOnline: Boolean = true,
     val isRefreshing: Boolean = false,
     val error: ErrorKind? = null,
+    /** Increases every time the user changes search/category/sort: the list jumps to the top. */
+    val scrollToTopSignal: Int = 0,
 )
 
 /**
@@ -66,6 +68,7 @@ class FeedViewModel(
     private val refreshing = MutableStateFlow(emptySet<FeedTab>())
     private val errors = MutableStateFlow(emptyMap<FeedTab, ErrorKind>())
     private val personalized = MutableStateFlow(false)
+    private val scrollToTop = MutableStateFlow(0)
 
     private val items: Flow<List<Sighting>> = combine(tab, filters, ::Pair)
         .flatMapLatest { (currentTab, currentFilters) ->
@@ -83,20 +86,27 @@ class FeedViewModel(
         (s != null) to network.isOnline
     }
 
-    private val status = combine(refreshing, errors, personalized) { r, e, p -> Triple(r, e, p) }
+    private data class Status(
+        val refreshing: Set<FeedTab>,
+        val errors: Map<FeedTab, ErrorKind>,
+        val personalized: Boolean,
+        val scrollToTop: Int,
+    )
+
+    private val status = combine(refreshing, errors, personalized, scrollToTop, ::Status)
 
     val uiState: StateFlow<FeedUiState> =
         combine(tab, filters, items, environment, status) { currentTab, currentFilters, list, env, st ->
-            val (isRefreshingTabs, errorByTab, isPersonalized) = st
             FeedUiState(
                 tab = currentTab,
                 filters = currentFilters,
                 items = list,
                 isLoggedIn = env.first,
-                isPersonalized = isPersonalized,
+                isPersonalized = st.personalized,
                 isOnline = env.second,
-                isRefreshing = currentTab in isRefreshingTabs,
-                error = errorByTab[currentTab],
+                isRefreshing = currentTab in st.refreshing,
+                error = st.errors[currentTab],
+                scrollToTopSignal = st.scrollToTop,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FeedUiState())
 
@@ -119,11 +129,16 @@ class FeedViewModel(
         tab.value = newTab
     }
 
-    fun onQueryChange(query: String) = filters.update { it.copy(query = query) }
+    fun onQueryChange(query: String) = changeFilters { it.copy(query = query) }
 
-    fun onCategorySelected(category: Category?) = filters.update { it.copy(category = category) }
+    fun onCategorySelected(category: Category?) = changeFilters { it.copy(category = category) }
 
-    fun onSortSelected(sort: SortOrder) = filters.update { it.copy(sort = sort) }
+    fun onSortSelected(sort: SortOrder) = changeFilters { it.copy(sort = sort) }
+
+    private fun changeFilters(change: (FeedFilters) -> FeedFilters) {
+        filters.update(change)
+        scrollToTop.update { it + 1 }
+    }
 
     fun refresh() {
         viewModelScope.launch {

@@ -24,6 +24,6 @@ rootProject.name = "Sightings"
 
 include(":app")
 include(":core:data", ":core:ui")
-include(":feature:auth", ":feature:feed", ":feature:sighting")
-// Added as they are built: :feature:capture, :feature:profile,
+include(":feature:auth", ":feature:feed", ":feature:sighting", ":feature:profile")
+// Added as they are built: :feature:capture,
 // :feature:lists, :feature:messages, :feature:dashboard

@@ -5,7 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import pt.sightings.core.data.error.ErrorKind
 import pt.sightings.core.data.error.apiCall
+import pt.sightings.core.data.error.errorKind
 import pt.sightings.core.data.local.SightingDao
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.Sighting
@@ -20,6 +22,12 @@ interface SightingRepository {
     fun observeForYou(): Flow<List<Sighting>>
 
     fun observeSighting(id: Long): Flow<Sighting?>
+
+    /** One user's sightings from the cache, newest first (profile screen). */
+    fun observeByAuthor(authorId: Long): Flow<List<Sighting>>
+
+    /** Downloads one user's sightings into the cache. */
+    suspend fun refreshByAuthor(authorId: Long): Result<Unit>
 
     /** Downloads matching sightings into the cache. Failure leaves the cache untouched. */
     suspend fun refreshExplore(query: String, category: Category?, sort: SortOrder): Result<Unit>
@@ -51,6 +59,16 @@ class OfflineFirstSightingRepository(
     override fun observeSighting(id: Long): Flow<Sighting?> =
         dao.observe(id).map { it?.toDomain() }
 
+    override fun observeByAuthor(authorId: Long): Flow<List<Sighting>> =
+        dao.observeByAuthor(authorId).map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun refreshByAuthor(authorId: Long): Result<Unit> = withContext(ioDispatcher) {
+        apiCall {
+            val page = api.list(authorId = authorId, sort = "recent", size = 50)
+            dao.upsertAll(page.items.map { it.toEntity(baseUrl) })
+        }
+    }
+
     override suspend fun refreshExplore(query: String, category: Category?, sort: SortOrder): Result<Unit> =
         withContext(ioDispatcher) {
             apiCall {
@@ -74,6 +92,8 @@ class OfflineFirstSightingRepository(
 
     override suspend fun refreshSighting(id: Long): Result<Unit> = withContext(ioDispatcher) {
         apiCall { dao.upsertAll(listOf(api.sighting(id).toEntity(baseUrl))) }
+            // Deleted on the server: drop our cached copy so it disappears from every list.
+            .onFailure { if (it.errorKind == ErrorKind.NOT_FOUND) dao.delete(id) }
     }
 
     override suspend fun registerView(id: Long) {
