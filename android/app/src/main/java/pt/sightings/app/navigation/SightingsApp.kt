@@ -13,8 +13,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -30,8 +32,11 @@ import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 import pt.sightings.app.AppContainer
 import pt.sightings.app.R
-import pt.sightings.app.ui.CapturePlaceholder
 import pt.sightings.feature.auth.LoginRoute
+import pt.sightings.feature.capture.CaptureRoute
+import pt.sightings.feature.capture.CaptureViewModel
+import pt.sightings.feature.capture.FieldSensors
+import pt.sightings.feature.capture.LocationReader
 import pt.sightings.feature.auth.LoginViewModel
 import pt.sightings.feature.auth.RegisterRoute
 import pt.sightings.feature.auth.RegisterViewModel
@@ -147,7 +152,19 @@ fun SightingsApp(container: AppContainer) {
                 )
             }
             composable<CaptureDestination> {
-                CapturePlaceholder()
+                val appContext = LocalContext.current.applicationContext
+                val sensors = remember { FieldSensors(appContext) }
+                val locationReader = remember { LocationReader(appContext) }
+                CaptureRoute(
+                    viewModel = viewModel(
+                        factory = CaptureViewModel.factory(
+                            uploads = container.uploadRepository,
+                            sensors = sensors,
+                            locationReader = locationReader,
+                            networkStatus = container.connectivity.status,
+                        ),
+                    ),
+                )
             }
 
             // --- profiles ---------------------------------------------------------------------

@@ -16,6 +16,8 @@ import pt.sightings.core.data.repository.OfflineFirstSightingRepository
 import pt.sightings.core.data.repository.SightingRepository
 import pt.sightings.core.data.repository.UserRepository
 import pt.sightings.core.data.session.SessionStore
+import pt.sightings.core.data.upload.OfflineFirstUploadRepository
+import pt.sightings.core.data.upload.UploadRepository
 
 /**
  * Manual dependency injection: one instance of each long-lived object for the whole app.
@@ -44,4 +46,12 @@ class AppContainer(context: Context) {
     val engagementRepository: EngagementRepository = DefaultEngagementRepository(network.engagementApi)
 
     val userRepository: UserRepository = DefaultUserRepository(network.usersApi)
+
+    val uploadRepository: UploadRepository = OfflineFirstUploadRepository(
+        context = context.applicationContext,
+        uploadDao = database.uploadDao(),
+        sightingDao = database.sightingDao(),
+        api = network.sightingsApi,
+        baseUrl = network.baseUrl,
+    )
 }

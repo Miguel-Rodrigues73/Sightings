@@ -62,3 +62,29 @@ Decisions, problems and fixes during development. Source material for the report
 - Observation: "For you" showed a bird first even after choosing plants/reptiles as interests,
   because posts from followed users get a ranking bonus. Ranking = popularity + recency bonus
   + follow bonus; an interest bonus is planned so interests reshape the feed more visibly.
+
+### Step 4 — capture and offline publishing
+- **Live capture:** the photo is taken by the system camera app (`TakePicture` intent + a
+  FileProvider URI to a private cache file), so no CAMERA permission is needed. While framing,
+  the screen shows live field data: compass heading (rotation-vector sensor, axes remapped so
+  the heading is where the back camera points), ambient light, air pressure and GPS position.
+  Values are frozen at the moment the shutter is pressed.
+- **Import:** gallery photos via the Android photo picker (no storage permission); they are
+  labelled "Imported" and carry no sensor data — the two publishing modes from the brief.
+- **Sensors and battery:** listeners registered when the screen becomes visible and removed
+  when it stops (`LifecycleStartEffect`); location is a one-shot fused-provider request with a
+  10 s timeout, not continuous tracking.
+- **Device adaptation:** sensors the phone doesn't have (`getDefaultSensor == null`) are shown as
+  "not available" and left out of the upload; the hardware is declared `required="false"`.
+- **Permissions at the point of use:** location when the capture screen opens (with a way to
+  re-ask or open Settings after "don't ask again"); notifications when first publishing. Denying
+  either still lets the user publish.
+- **Offline-first publishing:** "Publish" copies the photo into app storage and inserts a row in
+  a new `pending_uploads` Room table, then WorkManager uploads it with a network constraint and
+  exponential backoff; success posts a notification and the new sighting appears in the feeds.
+  Temporary failures retry automatically; server rejections are kept for the user to retry or
+  discard.
+- **Database migration:** version 2 adds `pending_uploads` through a Room auto-migration
+  generated from the exported v1 schema, so cached data and logins survive the update.
+- **Feed ranking:** added an interest bonus (+30) next to the follow bonus (+50), after testing
+  showed interests had little visible effect on "For you".

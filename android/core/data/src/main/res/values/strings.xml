@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="upload_channel_name">Publishing</string>
+    <string name="upload_channel_description">Tells you when a sighting saved offline has been published.</string>
+    <string name="upload_published_title">Sighting published</string>
+    <string name="upload_published_one">\"%1$s\" is now live</string>
+    <string name="upload_published_many">%1$d sightings are now live</string>
+</resources>

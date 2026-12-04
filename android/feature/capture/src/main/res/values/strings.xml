@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_title">New sighting</string>
+
+    <!-- Live sensor card -->
+    <string name="capture_live_title">Field data (live)</string>
+    <string name="capture_compass">Facing</string>
+    <string name="capture_gps">Location</string>
+    <string name="capture_light">Light</string>
+    <string name="capture_pressure">Air pressure</string>
+    <string name="capture_waiting">reading…</string>
+    <string name="capture_locating">locating…</string>
+    <string name="capture_location_off">off</string>
+    <string name="capture_not_available">not available on this device</string>
+    <string name="capture_allow_location">Allow</string>
+    <string name="cd_refresh_location">Update location</string>
+    <string name="capture_location_denied">Without location access, sightings are posted without coordinates.</string>
+
+    <!-- Photo -->
+    <string name="capture_photo_prompt">What did you find?</string>
+    <string name="capture_take_photo">Take a photo</string>
+    <string name="capture_from_gallery">Choose from gallery</string>
+    <string name="capture_sources_hint">Photos taken here are tagged \"Live\" and keep the field data above. Gallery photos are tagged \"Imported\" and have no field data.</string>
+    <string name="capture_preview">Photo preview</string>
+    <string name="capture_retake">Retake</string>
+    <string name="capture_other_photo">Other photo</string>
+    <string name="capture_no_camera">No camera app found on this device.</string>
+
+    <!-- Recorded data -->
+    <string name="capture_recorded_title">Recorded with this photo</string>
+    <string name="capture_not_recorded">not recorded</string>
+    <string name="capture_imported_title">Imported photo</string>
+    <string name="capture_imported_body">It will be labelled \"Imported\" and posted without location or sensor data.</string>
+
+    <!-- Form -->
+    <string name="capture_field_title">Title</string>
+    <string name="capture_field_title_hint">e.g. Little egret fishing</string>
+    <string name="capture_field_category">Category</string>
+    <string name="capture_field_description">Description (optional)</string>
+    <string name="capture_publish">Publish</string>
+    <string name="capture_publish_hint">It\'s saved on your phone first, then uploaded in the background.</string>
+    <string name="capture_publish_hint_offline">You\'re offline: it will be saved on your phone and published automatically when you\'re back online.</string>
+    <string name="capture_publish_failed">Couldn\'t save this photo. Try taking or choosing it again.</string>
+    <string name="capture_published">\"%1$s\" saved. It\'s being published and will appear in the feed in a moment.</string>
+    <string name="capture_published_offline">\"%1$s\" saved on your phone. It will be published when you\'re back online.</string>
+
+    <!-- Upload queue -->
+    <string name="capture_queue_title">Waiting to be published</string>
+    <string name="capture_queue_queued">Queued</string>
+    <string name="capture_queue_uploading">Uploading…</string>
+    <string name="capture_queue_waiting">Waiting for a connection</string>
+    <string name="capture_queue_retrying">Server unavailable, retrying automatically</string>
+    <string name="capture_queue_failed">Rejected by the server</string>
+    <string name="capture_queue_retry">Retry</string>
+    <string name="capture_queue_discard">Discard</string>
+</resources>

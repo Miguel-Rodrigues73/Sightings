@@ -81,3 +81,33 @@ data class Comment(
     val text: String,
     val createdAtMillis: Long,
 )
+
+/** Everything the capture screen collects before publishing. */
+data class SightingDraft(
+    /** content:// or file:// URI of the photo (camera output or gallery pick). */
+    val photoUri: String,
+    val title: String,
+    val description: String,
+    val category: Category,
+    val source: SightingSource,
+    val latitude: Double?,
+    val longitude: Double?,
+    val headingDeg: Double?,
+    val lightLux: Double?,
+    val pressureHpa: Double?,
+    val takenAtMillis: Long,
+)
+
+enum class UploadState { QUEUED, UPLOADING, FAILED }
+
+/** A sighting saved on the phone and waiting to be (or failing to be) uploaded. */
+data class PendingUpload(
+    val id: Long,
+    val title: String,
+    val category: Category,
+    val photoPath: String,
+    val state: UploadState,
+    val attempts: Int,
+    val lastError: String?,
+    val createdAtMillis: Long,
+)

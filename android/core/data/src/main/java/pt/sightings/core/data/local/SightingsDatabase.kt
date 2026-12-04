@@ -1,6 +1,7 @@
 package pt.sightings.core.data.local
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -106,21 +107,74 @@ abstract class SightingDao {
     }
 }
 
+/**
+ * Sightings captured on this device that are not on the server yet (offline-first publishing).
+ * Unlike the cache above, this is user data that exists nowhere else.
+ */
+@Entity(tableName = "pending_uploads")
+data class PendingUploadEntity(
+    @androidx.room.PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val description: String,
+    val category: String,
+    val source: String,
+    /** Private copy of the photo in the app's files directory. */
+    val photoPath: String,
+    val latitude: Double?,
+    val longitude: Double?,
+    val headingDeg: Double?,
+    val lightLux: Double?,
+    val pressureHpa: Double?,
+    val takenAt: Long,
+    val createdAt: Long,
+    /** QUEUED, UPLOADING or FAILED (rejected by the server; needs the user's attention). */
+    val state: String,
+    val attempts: Int = 0,
+    val lastError: String? = null,
+)
+
+@Dao
+interface UploadDao {
+    @Insert
+    suspend fun insert(upload: PendingUploadEntity): Long
+
+    @Query("SELECT * FROM pending_uploads ORDER BY createdAt")
+    fun observeAll(): Flow<List<PendingUploadEntity>>
+
+    @Query("SELECT * FROM pending_uploads WHERE state != 'FAILED' ORDER BY createdAt")
+    suspend fun uploadable(): List<PendingUploadEntity>
+
+    @Query("SELECT * FROM pending_uploads WHERE id = :id")
+    suspend fun get(id: Long): PendingUploadEntity?
+
+    @Query("UPDATE pending_uploads SET state = :state, attempts = attempts + :addAttempt, lastError = :error WHERE id = :id")
+    suspend fun setState(id: Long, state: String, addAttempt: Int, error: String?)
+
+    /** After a crash mid-upload, "UPLOADING" rows must be retried. */
+    @Query("UPDATE pending_uploads SET state = 'QUEUED' WHERE state = 'UPLOADING'")
+    suspend fun resetInterrupted()
+
+    @Query("DELETE FROM pending_uploads WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
 @Database(
-    entities = [SightingEntity::class, ForYouEntryEntity::class],
-    version = 1,
+    entities = [SightingEntity::class, ForYouEntryEntity::class, PendingUploadEntity::class],
+    version = 2,
     exportSchema = true,
+    // v2 only adds the pending_uploads table: Room generates the migration from the exported
+    // v1 schema (core/data/schemas), so cached data and the session survive the update.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class SightingsDatabase : RoomDatabase() {
     abstract fun sightingDao(): SightingDao
+    abstract fun uploadDao(): UploadDao
 
     companion object {
         fun build(context: Context): SightingsDatabase =
             Room.databaseBuilder(context.applicationContext, SightingsDatabase::class.java, "sightings.db")
-                // This database is a cache of server data, so wiping it on a schema change
-                // loses nothing that can't be downloaded again. Queued uploads will live in a
-                // separate table with a real Migration.
-                .fallbackToDestructiveMigration()
+                // Schema changes are migrated (see autoMigrations), never wiped: the
+                // pending_uploads table holds photos that exist nowhere else yet.
                 .build()
     }
 }

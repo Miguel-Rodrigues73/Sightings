@@ -1,0 +1,233 @@
+package pt.sightings.feature.capture
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import pt.sightings.core.data.model.Category
+import pt.sightings.core.data.model.NetworkStatus
+import pt.sightings.core.data.model.PendingUpload
+import pt.sightings.core.data.model.SightingDraft
+import pt.sightings.core.data.model.SightingSource
+import pt.sightings.core.data.upload.UploadRepository
+
+data class GeoPoint(val latitude: Double, val longitude: Double, val accuracyMeters: Float?)
+
+/** The field data stored with the photo, frozen at the moment the shutter button was pressed. */
+data class FieldData(
+    val location: GeoPoint? = null,
+    val headingDeg: Double? = null,
+    val lightLux: Double? = null,
+    val pressureHpa: Double? = null,
+    val takenAtMillis: Long = System.currentTimeMillis(),
+)
+
+enum class LocationStatus { NO_PERMISSION, LOCATING, FOUND, UNAVAILABLE }
+
+enum class CaptureMessage { PUBLISH_FAILED, CAMERA_UNAVAILABLE }
+
+data class CaptureUiState(
+    val photoUri: String? = null,
+    val source: SightingSource? = null,
+    val title: String = "",
+    val description: String = "",
+    val category: Category? = null,
+    /** Live values for the on-screen compass and readings. */
+    val liveReadings: SensorReadings = SensorReadings(),
+    val liveLocation: GeoPoint? = null,
+    val locationStatus: LocationStatus = LocationStatus.NO_PERMISSION,
+    val availability: SensorAvailability = SensorAvailability(),
+    /** What will be saved: frozen at capture time (live) or empty (imported). */
+    val fieldData: FieldData? = null,
+    val pending: List<PendingUpload> = emptyList(),
+    val isPublishing: Boolean = false,
+    val isOnline: Boolean = true,
+    /** Title of the sighting just published, for the confirmation card. */
+    val lastPublishedTitle: String? = null,
+    val message: CaptureMessage? = null,
+) {
+    val canPublish: Boolean get() = photoUri != null && title.isNotBlank() && category != null && !isPublishing
+}
+
+class CaptureViewModel(
+    private val uploads: UploadRepository,
+    private val sensors: FieldSensors,
+    private val locationReader: LocationReader,
+    networkStatus: Flow<NetworkStatus>,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(CaptureUiState(availability = sensors.availability))
+    val uiState: StateFlow<CaptureUiState> = _uiState.asStateFlow()
+
+    /** Field data frozen when the shutter was pressed, applied once the camera returns a photo. */
+    private var frozenAtShutter: FieldData? = null
+    private var locationJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            sensors.readings.collect { readings -> _uiState.update { it.copy(liveReadings = readings) } }
+        }
+        viewModelScope.launch {
+            uploads.observePending().collect { list -> _uiState.update { it.copy(pending = list) } }
+        }
+        viewModelScope.launch {
+            networkStatus.collect { status -> _uiState.update { it.copy(isOnline = status.isOnline) } }
+        }
+    }
+
+    // --- lifecycle: sensors only run while the screen is visible ------------------------------
+
+    fun onScreenVisible(hasLocationPermission: Boolean) {
+        sensors.start()
+        onLocationPermissionResult(hasLocationPermission)
+    }
+
+    fun onScreenHidden() {
+        sensors.stop()
+    }
+
+    fun onLocationPermissionResult(granted: Boolean) {
+        if (!granted) {
+            _uiState.update { it.copy(locationStatus = LocationStatus.NO_PERMISSION) }
+            return
+        }
+        if (locationJob?.isActive == true) return
+        locationJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(locationStatus = if (it.liveLocation == null) LocationStatus.LOCATING else LocationStatus.FOUND)
+            }
+            val location = locationReader.current()
+            _uiState.update { state ->
+                if (location == null) {
+                    state.copy(locationStatus = if (state.liveLocation == null) LocationStatus.UNAVAILABLE else LocationStatus.FOUND)
+                } else {
+                    state.copy(
+                        liveLocation = GeoPoint(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy else null),
+                        locationStatus = LocationStatus.FOUND,
+                    )
+                }
+            }
+        }
+    }
+
+    // --- photo ---------------------------------------------------------------------------------
+
+    /** Called just before launching the camera: the direction you're facing *now* is what counts. */
+    fun onShutterPressed() {
+        val state = _uiState.value
+        frozenAtShutter = FieldData(
+            location = state.liveLocation,
+            headingDeg = state.liveReadings.headingDeg,
+            lightLux = state.liveReadings.lightLux,
+            pressureHpa = state.liveReadings.pressureHpa,
+            takenAtMillis = System.currentTimeMillis(),
+        )
+    }
+
+    fun onPhotoTaken(uri: String, success: Boolean) {
+        if (!success) return // cancelled in the camera app: keep whatever we had
+        val state = _uiState.value
+        // If the ViewModel was recreated while the camera was open, fall back to current values.
+        val frozen = frozenAtShutter ?: FieldData(
+            location = state.liveLocation,
+            headingDeg = state.liveReadings.headingDeg,
+            lightLux = state.liveReadings.lightLux,
+            pressureHpa = state.liveReadings.pressureHpa,
+        )
+        // GPS may have found us while the camera was open.
+        val withLocation = if (frozen.location == null) frozen.copy(location = state.liveLocation) else frozen
+        frozenAtShutter = null
+        _uiState.update {
+            it.copy(photoUri = uri, source = SightingSource.LIVE, fieldData = withLocation, lastPublishedTitle = null)
+        }
+    }
+
+    fun onCameraUnavailable() = _uiState.update { it.copy(message = CaptureMessage.CAMERA_UNAVAILABLE) }
+
+    /** Gallery photos weren't taken by this app: no sensor data is attached, and they're labelled "Imported". */
+    fun onPhotoImported(uri: String) = _uiState.update {
+        it.copy(photoUri = uri, source = SightingSource.IMPORTED, fieldData = FieldData(), lastPublishedTitle = null)
+    }
+
+    // --- form ----------------------------------------------------------------------------------
+
+    fun onTitleChange(text: String) = _uiState.update { it.copy(title = text.take(80)) }
+
+    fun onDescriptionChange(text: String) = _uiState.update { it.copy(description = text.take(1000)) }
+
+    fun onCategorySelected(category: Category) = _uiState.update { it.copy(category = category) }
+
+    fun onMessageShown() = _uiState.update { it.copy(message = null) }
+
+    fun publish() {
+        val state = _uiState.value
+        if (!state.canPublish) return
+        val photo = state.photoUri ?: return
+        val category = state.category ?: return
+        val data = state.fieldData ?: FieldData()
+        _uiState.update { it.copy(isPublishing = true, message = null) }
+        viewModelScope.launch {
+            uploads.enqueue(
+                SightingDraft(
+                    photoUri = photo,
+                    title = state.title,
+                    description = state.description,
+                    category = category,
+                    source = state.source ?: SightingSource.IMPORTED,
+                    latitude = data.location?.latitude,
+                    longitude = data.location?.longitude,
+                    headingDeg = data.headingDeg,
+                    lightLux = data.lightLux,
+                    pressureHpa = data.pressureHpa,
+                    takenAtMillis = data.takenAtMillis,
+                ),
+            ).onSuccess {
+                // Saved on the phone: reset the form. The upload continues in the background.
+                _uiState.update {
+                    CaptureUiState(
+                        availability = it.availability,
+                        liveReadings = it.liveReadings,
+                        liveLocation = it.liveLocation,
+                        locationStatus = it.locationStatus,
+                        pending = it.pending,
+                        isOnline = it.isOnline,
+                        lastPublishedTitle = state.title.trim(),
+                    )
+                }
+            }.onFailure {
+                _uiState.update { it.copy(isPublishing = false, message = CaptureMessage.PUBLISH_FAILED) }
+            }
+        }
+    }
+
+    fun retryUpload(id: Long) {
+        viewModelScope.launch { uploads.retry(id) }
+    }
+
+    fun discardUpload(id: Long) {
+        viewModelScope.launch { uploads.discard(id) }
+    }
+
+    override fun onCleared() {
+        sensors.stop()
+    }
+
+    companion object {
+        fun factory(
+            uploads: UploadRepository,
+            sensors: FieldSensors,
+            locationReader: LocationReader,
+            networkStatus: Flow<NetworkStatus>,
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { CaptureViewModel(uploads, sensors, locationReader, networkStatus) }
+        }
+    }
+}

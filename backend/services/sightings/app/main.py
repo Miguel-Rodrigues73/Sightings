@@ -231,7 +231,8 @@ def feed(
     session: Session = Depends(get_session),
 ) -> FeedOut:
     """Visitors: popular sightings. Registered users: followed authors and interest categories,
-    ranked by popularity plus a recency bonus. Falls back to popular if users-service is down."""
+    ranked by popularity + recency bonus + follow bonus + interest bonus.
+    Falls back to popular if users-service is down."""
     if viewer is None:
         return _popular_feed(session, page, size)
 
@@ -264,7 +265,9 @@ def feed(
         hours_old = (now - as_utc(s.created_at)).total_seconds() / 3600
         recency_bonus = max(0.0, 100 - 2 * hours_old)  # fades out after ~2 days
         follow_bonus = 50 if s.author_id in following else 0
-        return popularity_of(s) + recency_bonus + follow_bonus
+        interest_bonus = 30 if s.category in interests else 0
+        # A post from someone you follow *in* a category you like gets both bonuses.
+        return popularity_of(s) + recency_bonus + follow_bonus + interest_bonus
 
     ranked = sorted(candidates, key=score, reverse=True)
     window = ranked[page * size : page * size + size + 1]

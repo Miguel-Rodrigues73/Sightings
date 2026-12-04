@@ -48,6 +48,7 @@ dependencies {
     implementation(project(":feature:feed"))
     implementation(project(":feature:sighting"))
     implementation(project(":feature:profile"))
+    implementation(project(":feature:capture"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
