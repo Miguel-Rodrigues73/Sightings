@@ -52,4 +52,5 @@
         <item quantity="one">Rate %d star</item>
         <item quantity="other">Rate %d stars</item>
     </plurals>
+    <string name="cd_send_to_user">Send to someone</string>
 </resources>

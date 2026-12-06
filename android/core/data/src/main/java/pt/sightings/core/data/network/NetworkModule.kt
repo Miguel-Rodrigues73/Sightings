@@ -45,6 +45,8 @@ class NetworkModule(sessionStore: SessionStore) {
     val sightingsApi: SightingsApi = retrofit.create(SightingsApi::class.java)
     val engagementApi: EngagementApi = retrofit.create(EngagementApi::class.java)
     val listsApi: ListsApi = retrofit.create(ListsApi::class.java)
+    val messagesApi: MessagesApi = retrofit.create(MessagesApi::class.java)
+    val notificationsApi: NotificationsApi = retrofit.create(NotificationsApi::class.java)
 }
 
 /** Adds the JWT to every request; an expired/invalid token turns the user back into a visitor. */

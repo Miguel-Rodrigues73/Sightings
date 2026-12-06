@@ -16,9 +16,11 @@ docs/       specification (base for the report)
 |---|---|
 | 1. Backend core (users, sightings, gateway) + app skeleton, feeds, offline cache | ✅ done, tested on device |
 | 2. Engagement (comments, 0–5 ratings, likes) + sighting detail, share, maps | ✅ done, tested on device |
-| 3. Profiles, follow/unfollow, followers/following, user search, edit profile | written, to test |
-| 4. Capture: camera, gallery import, GPS, compass, light, upload | next |
-| 5+. Lists, messages + sharing to users, notifications, stats dashboard | planned |
+| 3. Profiles, follow/unfollow, followers/following, user search, edit profile | ✅ done, tested on device |
+| 4. Capture: camera, gallery import, GPS, compass, light, pressure, offline upload queue | ✅ done, tested on device |
+| 5. Favourite lists, delete own sightings, full-photo framing | ✅ done, tested on device |
+| 6. Messages, send a sighting to someone, notifications (inbox, badges, system notifications) | written, to test |
+| 7. Stats dashboard, degradation demo, tests, polish, real demo photos | next |
 
 ## Every work session
 
@@ -75,7 +77,17 @@ python scripts/seed.py
 ```
 
 Creates 4 users (password `password123`: `ana_birds`, `rui.trails`, `marta_fungi`,
-`tiago_wild`), follows between them, and 12 sightings with placeholder images.
+`tiago_wild`), follows between them, 12 sightings with placeholder images, ratings, likes,
+comments and a few messages.
+
+To show notifications and chat with only one phone, act as another user from the laptop:
+
+```bash
+python scripts/act_as.py rui.trails message tiago_wild "Did you see the egret?"
+python scripts/act_as.py rui.trails like 12
+```
+
+(`act_as.py --help` lists all actions: message, share, like, comment, follow.)
 
 ### 4. Open the Android project
 

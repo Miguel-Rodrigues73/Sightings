@@ -121,3 +121,70 @@ data class FavoriteList(
 )
 
 data class FavoriteListDetail(val id: Long, val name: String, val sightingIds: List<Long>)
+
+// --- messages (messages-service) ------------------------------------------------------------
+
+/** One row of the inbox: everything exchanged with one person. */
+data class Conversation(
+    val userId: Long,
+    val username: String,
+    /** The latest message, or "Shared: <title>" when it was a shared sighting. */
+    val lastBody: String,
+    val lastFromMe: Boolean,
+    val lastAtMillis: Long,
+    val unread: Int,
+)
+
+data class ChatMessage(
+    val id: Long,
+    val senderId: Long,
+    val senderUsername: String,
+    val recipientId: Long,
+    val body: String,
+    /** Set when the message shares a sighting. */
+    val sightingId: Long?,
+    /** Copied when sent; null if sightings-service was down at the time. */
+    val sightingTitle: String?,
+    val createdAtMillis: Long,
+    val read: Boolean,
+)
+
+// --- notifications (notifications-service) --------------------------------------------------
+
+enum class NotificationType {
+    FOLLOW, LIKE, COMMENT, RATING, NEW_SIGHTING, MESSAGE, OTHER;
+
+    companion object {
+        fun from(value: String): NotificationType = entries.firstOrNull { it.name == value } ?: OTHER
+    }
+}
+
+data class AppNotification(
+    val id: Long,
+    val type: NotificationType,
+    val actorId: Long?,
+    val actorUsername: String,
+    val text: String,
+    val sightingId: Long?,
+    val createdAtMillis: Long,
+    val read: Boolean,
+)
+
+/** Unread counts for the bottom-bar badges. */
+data class InboxCounts(val notifications: Int = 0, val messages: Int = 0)
+
+/** Where tapping a notification (in the app or in the system tray) leads. */
+sealed interface DeepLink {
+    data class OpenSighting(val sightingId: Long) : DeepLink
+    data class OpenUser(val userId: Long) : DeepLink
+    data class OpenChat(val userId: Long, val username: String) : DeepLink
+    data object OpenActivity : DeepLink
+}
+
+fun AppNotification.deepLink(): DeepLink = when {
+    type == NotificationType.MESSAGE && actorId != null -> DeepLink.OpenChat(actorId, actorUsername)
+    type == NotificationType.FOLLOW && actorId != null -> DeepLink.OpenUser(actorId)
+    sightingId != null -> DeepLink.OpenSighting(sightingId)
+    actorId != null -> DeepLink.OpenUser(actorId)
+    else -> DeepLink.OpenActivity
+}

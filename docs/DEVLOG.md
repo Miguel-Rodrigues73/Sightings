@@ -101,3 +101,29 @@ Decisions, problems and fixes during development. Source material for the report
   show the whole photo (`ContentScale.Fit`); grids and cards keep cropped thumbnails.
 - **UX issue found in testing:** after publishing, the confirmation kept saying "being
   published" forever. It now follows the upload queue and switches to "Published ✓".
+
+### Step 6 — messages, sharing to users, notifications
+- Two new services, each with its own database: **messages-service** (direct messages; sharing a
+  sighting = a message with `sighting_id`) and **notifications-service** (each user's activity
+  inbox). Every existing service already pushed events through `common.notify()`; it now also
+  sends `actor_id` so a notification can open the actor's profile or the chat.
+- **Graceful degradation:** a message is delivered even if users- or sightings-service is down;
+  names and the sighting title are copied at send time, and the service falls back to the name
+  it last saw. Badges are fetched from each service separately, so one being down doesn't blank
+  the other.
+- **Notifications without Firebase:** the app polls every 15 s while open (badges + system
+  notifications) and a WorkManager periodic job checks every 15 min while closed (Android's
+  minimum). Real push (FCM) would need a Google cloud project, so polling keeps the backend
+  self-contained. The first check after login only records where the inbox is, so old history
+  is never replayed as a burst of notifications.
+- **Deep links:** tapping a system notification opens the sighting, profile or chat it is about,
+  whether the app was closed or already open (`onNewIntent`). Messages from the chat that is on
+  screen don't raise a notification.
+- **Polling only while visible:** chat every 4 s, conversations every 10 s, inbox every 15 s,
+  started and stopped with `LifecycleResumeEffect`, so hidden screens cost nothing.
+- New entry points: "Message" on other people's profiles, "Send to someone" on a sighting
+  (people you follow first, search for anyone else, optional note), and two new bottom-bar tabs
+  (Messages, Activity) with unread badges. The notification permission is asked from the
+  Activity tab, where it is useful.
+- Demo helper `scripts/act_as.py`: act as another user from the laptop, so one phone can show
+  incoming messages and notifications live.

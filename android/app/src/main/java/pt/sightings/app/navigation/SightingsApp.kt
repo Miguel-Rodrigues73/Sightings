@@ -4,21 +4,32 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -29,9 +40,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import pt.sightings.app.AppContainer
 import pt.sightings.app.R
+import pt.sightings.core.data.model.DeepLink
+import pt.sightings.core.data.model.InboxCounts
 import pt.sightings.feature.auth.LoginRoute
 import pt.sightings.feature.capture.CaptureRoute
 import pt.sightings.feature.capture.CaptureViewModel
@@ -48,6 +64,14 @@ import pt.sightings.feature.lists.MyListsRoute
 import pt.sightings.feature.lists.MyListsViewModel
 import pt.sightings.feature.lists.SaveToListRoute
 import pt.sightings.feature.lists.SaveToListViewModel
+import pt.sightings.feature.messages.ChatRoute
+import pt.sightings.feature.messages.ChatViewModel
+import pt.sightings.feature.messages.ConversationsRoute
+import pt.sightings.feature.messages.ConversationsViewModel
+import pt.sightings.feature.messages.ShareSightingRoute
+import pt.sightings.feature.messages.ShareSightingViewModel
+import pt.sightings.feature.notifications.NotificationsRoute
+import pt.sightings.feature.notifications.NotificationsViewModel
 import pt.sightings.feature.profile.EditProfileRoute
 import pt.sightings.feature.profile.EditProfileViewModel
 import pt.sightings.feature.profile.PeopleMode
@@ -73,17 +97,27 @@ import pt.sightings.feature.sighting.SightingDetailViewModel
 @Serializable data object MyListsDestination
 @Serializable data class ListDetailDestination(val listId: Long)
 @Serializable data class SaveToListDestination(val sightingId: Long)
+@Serializable data object MessagesDestination
+@Serializable data object ActivityDestination
+@Serializable data class ChatDestination(val userId: Long, val username: String)
+@Serializable data class ShareSightingDestination(val sightingId: Long, val title: String)
+
+/** How often the badges are refreshed while the app is open (InboxWorker covers closed). */
+private const val INBOX_POLL_MS = 15_000L
 
 private data class TopLevelItem(
     val route: Any,
     val icon: ImageVector,
     @StringRes val label: Int,
     val requiresLogin: Boolean,
+    val badge: (InboxCounts) -> Int = { 0 },
 )
 
 private val topLevelItems = listOf(
     TopLevelItem(FeedDestination, Icons.Default.Home, R.string.nav_feed, requiresLogin = false),
     TopLevelItem(CaptureDestination, Icons.Default.AddCircle, R.string.nav_capture, requiresLogin = true),
+    TopLevelItem(MessagesDestination, Icons.Default.Email, R.string.nav_messages, requiresLogin = true) { it.messages },
+    TopLevelItem(ActivityDestination, Icons.Default.Notifications, R.string.nav_activity, requiresLogin = true) { it.notifications },
     TopLevelItem(ProfileDestination, Icons.Default.Person, R.string.nav_profile, requiresLogin = false),
 )
 
@@ -92,16 +126,61 @@ private val topLevelItems = listOf(
  * expose lambdas (onSightingClick, onLoggedIn...) and this file connects them.
  */
 @Composable
-fun SightingsApp(container: AppContainer) {
+fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
     val navController = rememberNavController()
     val session by container.authRepository.session.collectAsStateWithLifecycle()
+    val inboxCounts by container.inboxSync.counts.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val showBottomBar = topLevelItems.any { item -> destination?.hierarchy?.any { it.hasRoute(item.route::class) } == true }
 
     val openSighting: (Long) -> Unit = { id -> navController.navigate(SightingDestination(id)) }
     val openUser: (Long) -> Unit = { id -> navController.navigate(UserProfileDestination(id)) }
+    val openChat: (Long, String) -> Unit = { id, name -> navController.navigate(ChatDestination(id, name)) }
     val openLogin: () -> Unit = { navController.navigate(LoginDestination) }
+    val refreshInbox: () -> Unit = { container.applicationScope.launch { container.inboxSync.refresh() } }
+
+    // Badges: refresh every 15 s while the app is in the foreground and someone is logged in.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(session?.userId, lifecycleOwner) {
+        container.inboxSync.refresh() // also clears the badges after logout
+        if (session == null) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                container.inboxSync.refresh()
+                delay(INBOX_POLL_MS)
+            }
+        }
+    }
+
+    // Logged out while on a members-only tab (or the token expired): back to the feed. Only on
+    // a real logout: at app start the saved session takes a moment to load and is briefly null.
+    var wasLoggedIn by remember { mutableStateOf(false) }
+    LaunchedEffect(session) {
+        if (session != null) {
+            wasLoggedIn = true
+        } else if (wasLoggedIn) {
+            wasLoggedIn = false
+            val current = navController.currentDestination
+            val onMembersOnlyTab = topLevelItems.filter { it.requiresLogin }
+                .any { item -> current?.hierarchy?.any { it.hasRoute(item.route::class) } == true }
+            if (onMembersOnlyTab) navController.navigateTopLevel(FeedDestination)
+        }
+    }
+
+    // Opened from a notification: go to what it is about.
+    LaunchedEffect(deepLink) {
+        if (deepLink == null) return@LaunchedEffect
+        // On a cold start the NavHost (inside the Scaffold) may not have its graph yet.
+        navController.currentBackStackEntryFlow.first()
+        when (deepLink) {
+            is DeepLink.OpenSighting -> openSighting(deepLink.sightingId)
+            is DeepLink.OpenUser -> openUser(deepLink.userId)
+            is DeepLink.OpenChat -> openChat(deepLink.userId, deepLink.username)
+            DeepLink.OpenActivity -> navController.navigateTopLevel(ActivityDestination)
+        }
+        onDeepLinkHandled()
+    }
 
     Scaffold(
         bottomBar = {
@@ -117,7 +196,12 @@ fun SightingsApp(container: AppContainer) {
                                     navController.navigateTopLevel(item.route)
                                 }
                             },
-                            icon = { Icon(item.icon, contentDescription = null) },
+                            icon = {
+                                val count = if (session == null) 0 else item.badge(inboxCounts)
+                                BadgedBox(badge = { if (count > 0) Badge { Text(if (count > 99) "99+" else count.toString()) } }) {
+                                    Icon(item.icon, contentDescription = null)
+                                }
+                            },
                             label = { Text(stringResource(item.label)) },
                         )
                     }
@@ -159,6 +243,7 @@ fun SightingsApp(container: AppContainer) {
                     onLoginRequired = openLogin,
                     onAuthorClick = openUser,
                     onSaveToList = { sightingId -> navController.navigate(SaveToListDestination(sightingId)) },
+                    onSendToUser = { sightingId, title -> navController.navigate(ShareSightingDestination(sightingId, title)) },
                 )
             }
             composable<CaptureDestination> {
@@ -188,6 +273,7 @@ fun SightingsApp(container: AppContainer) {
                     onFollowingClick = { id -> navController.navigate(FollowingDestination(id)) },
                     onEditProfile = { navController.navigate(EditProfileDestination) },
                     onMyLists = { navController.navigate(MyListsDestination) },
+                    onMessage = openChat,
                     onLogin = openLogin,
                     onCreateAccount = { navController.navigate(RegisterDestination) },
                 )
@@ -203,6 +289,7 @@ fun SightingsApp(container: AppContainer) {
                     onFollowingClick = { id -> navController.navigate(FollowingDestination(id)) },
                     onEditProfile = { navController.navigate(EditProfileDestination) },
                     onMyLists = { navController.navigate(MyListsDestination) },
+                    onMessage = openChat,
                     onLogin = openLogin,
                     onCreateAccount = { navController.navigate(RegisterDestination) },
                 )
@@ -262,6 +349,76 @@ fun SightingsApp(container: AppContainer) {
                 SaveToListRoute(
                     viewModel = viewModel(factory = SaveToListViewModel.factory(sightingId, container.listsRepository)),
                     onDone = { navController.navigateUp() },
+                )
+            }
+
+            // --- messages and notifications ----------------------------------------------------
+            composable<MessagesDestination> {
+                ConversationsRoute(
+                    viewModel = viewModel(
+                        factory = ConversationsViewModel.factory(container.messagesRepository, container.connectivity.status),
+                    ),
+                    onOpenChat = openChat,
+                )
+            }
+            composable<ChatDestination> { entry ->
+                val route = entry.toRoute<ChatDestination>()
+                // While this chat is open its messages don't need a system notification; when it
+                // closes, the unread badge is refreshed (opening the chat marked them read).
+                DisposableEffect(route.userId) {
+                    container.inboxSync.activeChatUserId = route.userId
+                    onDispose {
+                        if (container.inboxSync.activeChatUserId == route.userId) container.inboxSync.activeChatUserId = null
+                        refreshInbox()
+                    }
+                }
+                ChatRoute(
+                    viewModel = viewModel(
+                        factory = ChatViewModel.factory(
+                            otherUserId = route.userId,
+                            otherUsername = route.username,
+                            messages = container.messagesRepository,
+                            session = container.authRepository.session,
+                            networkStatus = container.connectivity.status,
+                        ),
+                    ),
+                    onBack = { navController.navigateUp() },
+                    onOpenProfile = { openUser(route.userId) },
+                    onSightingClick = openSighting,
+                )
+            }
+            composable<ShareSightingDestination> { entry ->
+                val route = entry.toRoute<ShareSightingDestination>()
+                ShareSightingRoute(
+                    viewModel = viewModel(
+                        factory = ShareSightingViewModel.factory(
+                            sightingId = route.sightingId,
+                            users = container.userRepository,
+                            messages = container.messagesRepository,
+                            session = container.authRepository.session,
+                        ),
+                    ),
+                    sightingTitle = route.title,
+                    onDone = { navController.navigateUp() },
+                )
+            }
+            composable<ActivityDestination> {
+                NotificationsRoute(
+                    viewModel = viewModel(
+                        factory = NotificationsViewModel.factory(
+                            repository = container.notificationsRepository,
+                            networkStatus = container.connectivity.status,
+                            onInboxChanged = refreshInbox,
+                        ),
+                    ),
+                    onOpen = { link ->
+                        when (link) {
+                            is DeepLink.OpenSighting -> openSighting(link.sightingId)
+                            is DeepLink.OpenUser -> openUser(link.userId)
+                            is DeepLink.OpenChat -> openChat(link.userId, link.username)
+                            DeepLink.OpenActivity -> Unit
+                        }
+                    },
                 )
             }
 

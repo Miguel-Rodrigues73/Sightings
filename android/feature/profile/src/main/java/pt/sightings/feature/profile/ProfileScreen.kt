@@ -65,6 +65,7 @@ fun ProfileRoute(
     onFollowingClick: (Long) -> Unit,
     onEditProfile: () -> Unit,
     onMyLists: () -> Unit,
+    onMessage: (userId: Long, username: String) -> Unit,
     onLogin: () -> Unit,
     onCreateAccount: () -> Unit,
     modifier: Modifier = Modifier,
@@ -84,6 +85,7 @@ fun ProfileRoute(
         onFollowingClick = onFollowingClick,
         onEditProfile = onEditProfile,
         onMyLists = onMyLists,
+        onMessage = { userId, username -> if (state.isLoggedIn) onMessage(userId, username) else onLogin() },
         onLogin = onLogin,
         onCreateAccount = onCreateAccount,
         modifier = modifier,
@@ -104,6 +106,7 @@ fun ProfileScreen(
     onFollowingClick: (Long) -> Unit,
     onEditProfile: () -> Unit,
     onMyLists: () -> Unit,
+    onMessage: (userId: Long, username: String) -> Unit,
     onLogin: () -> Unit,
     onCreateAccount: () -> Unit,
     modifier: Modifier = Modifier,
@@ -156,6 +159,7 @@ fun ProfileScreen(
                         onFollowersClick = onFollowersClick,
                         onFollowingClick = onFollowingClick,
                         onMyLists = onMyLists,
+                        onMessage = onMessage,
                     )
                 }
                 if (state.sightings.isEmpty()) {
@@ -183,6 +187,7 @@ private fun ProfileHeader(
     onFollowersClick: (Long) -> Unit,
     onFollowingClick: (Long) -> Unit,
     onMyLists: () -> Unit,
+    onMessage: (userId: Long, username: String) -> Unit,
 ) {
     val user = state.user ?: return
     val resources = LocalContext.current.resources
@@ -220,13 +225,18 @@ private fun ProfileHeader(
             }
         } else {
             val enabled = state.isOnline && !state.isFollowBusy
-            if (user.isFollowing == true) {
-                OutlinedButton(onClick = onToggleFollow, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.action_following))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (user.isFollowing == true) {
+                    OutlinedButton(onClick = onToggleFollow, enabled = enabled, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.action_following))
+                    }
+                } else {
+                    Button(onClick = onToggleFollow, enabled = enabled, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.action_follow))
+                    }
                 }
-            } else {
-                Button(onClick = onToggleFollow, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.action_follow))
+                OutlinedButton(onClick = { onMessage(user.id, user.username) }, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.action_message))
                 }
             }
         }
@@ -292,7 +302,7 @@ private fun ProfilePreview() {
                 user = User(2, "ana_birds", "Birdwatcher from Porto.", listOf(Category.BIRD, Category.HERP), 12, 3, false),
             ),
             showBack = true, onBack = {}, onRefresh = {}, onToggleFollow = {}, onLogout = {}, onSightingClick = {},
-            onFollowersClick = {}, onFollowingClick = {}, onEditProfile = {}, onMyLists = {}, onLogin = {}, onCreateAccount = {},
+            onFollowersClick = {}, onFollowingClick = {}, onEditProfile = {}, onMyLists = {}, onMessage = { _, _ -> }, onLogin = {}, onCreateAccount = {},
         )
     }
 }

@@ -131,3 +131,33 @@ interface ListsApi {
     @DELETE("api/lists/{id}/items/{sightingId}")
     suspend fun removeItem(@Path("id") id: Long, @Path("sightingId") sightingId: Long): Response<Unit>
 }
+
+/** messages-service: direct messages and shared sightings. */
+interface MessagesApi {
+    @GET("api/messages/conversations")
+    suspend fun conversations(): List<ConversationDto>
+
+    @GET("api/messages/with/{userId}")
+    suspend fun chat(@Path("userId") userId: Long, @Query("after_id") afterId: Long? = null): List<MessageDto>
+
+    @POST("api/messages/with/{userId}")
+    suspend fun send(@Path("userId") userId: Long, @Body body: SendMessageRequest): MessageDto
+
+    @GET("api/messages/unread-count")
+    suspend fun unreadCount(): CountDto
+}
+
+/** notifications-service: the activity inbox. */
+interface NotificationsApi {
+    @GET("api/notifications")
+    suspend fun list(@Query("after_id") afterId: Long? = null, @Query("limit") limit: Int = 50): List<NotificationDto>
+
+    @GET("api/notifications/unread-count")
+    suspend fun unreadCount(): NotificationUnreadDto
+
+    @POST("api/notifications/read")
+    suspend fun markAllRead(): Response<Unit>
+
+    @POST("api/notifications/{id}/read")
+    suspend fun markRead(@Path("id") id: Long): Response<Unit>
+}

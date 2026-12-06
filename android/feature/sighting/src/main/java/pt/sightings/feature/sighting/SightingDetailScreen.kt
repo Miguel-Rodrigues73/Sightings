@@ -82,6 +82,7 @@ fun SightingDetailRoute(
     onLoginRequired: () -> Unit,
     onAuthorClick: (Long) -> Unit,
     onSaveToList: (Long) -> Unit,
+    onSendToUser: (sightingId: Long, title: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,6 +102,7 @@ fun SightingDetailRoute(
         onShare = { sighting -> shareSighting(context, sighting) },
         onOpenMap = { sighting -> openInMaps(context, sighting) },
         onSaveToList = { id -> if (state.isLoggedIn) onSaveToList(id) else onLoginRequired() },
+        onSendToUser = { id, title -> if (state.isLoggedIn) onSendToUser(id, title) else onLoginRequired() },
         onDelete = viewModel::onDelete,
         modifier = modifier,
     )
@@ -122,6 +124,7 @@ fun SightingDetailScreen(
     onShare: (Sighting) -> Unit,
     onOpenMap: (Sighting) -> Unit,
     onSaveToList: (Long) -> Unit,
+    onSendToUser: (sightingId: Long, title: String) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -149,6 +152,9 @@ fun SightingDetailScreen(
                 state.sighting?.let { sighting ->
                     IconButton(onClick = { onSaveToList(sighting.id) }, enabled = state.isOnline) {
                         Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.cd_save_to_list))
+                    }
+                    IconButton(onClick = { onSendToUser(sighting.id, sighting.title) }, enabled = state.isOnline) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.cd_send_to_user))
                     }
                     IconButton(onClick = { onShare(sighting) }) {
                         Icon(Icons.Default.Share, contentDescription = stringResource(R.string.cd_share))
@@ -543,7 +549,7 @@ private fun DetailPreview() {
             ),
             onBack = {}, onRefresh = {}, onRate = {}, onToggleLike = {}, onCommentDraftChange = {},
             onPostComment = {}, onDeleteComment = {}, onLoginRequired = {}, onAuthorClick = {},
-            onShare = {}, onOpenMap = {}, onSaveToList = {}, onDelete = {},
+            onShare = {}, onOpenMap = {}, onSaveToList = {}, onSendToUser = { _, _ -> }, onDelete = {},
         )
     }
 }

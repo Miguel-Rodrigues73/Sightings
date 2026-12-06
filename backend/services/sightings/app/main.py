@@ -184,7 +184,7 @@ async def create_sighting(
 
 def _notify_followers(author: CurrentUser, sighting_id: int, title: str) -> None:
     follower_ids = internal_get(USERS_URL, f"/internal/users/{author.id}/follower-ids") or []
-    notify(follower_ids, "NEW_SIGHTING", author.username, f"{author.username} posted: {title}", sighting_id)
+    notify(follower_ids, "NEW_SIGHTING", author.username, f"{author.username} posted: {title}", sighting_id, author.id)
 
 
 @app.get("/sightings/{sighting_id}", response_model=SightingOut, tags=["sightings"])

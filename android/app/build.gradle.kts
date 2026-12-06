@@ -50,6 +50,8 @@ dependencies {
     implementation(project(":feature:profile"))
     implementation(project(":feature:capture"))
     implementation(project(":feature:lists"))
+    implementation(project(":feature:messages"))
+    implementation(project(":feature:notifications"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

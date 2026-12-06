@@ -83,6 +83,7 @@ def main() -> None:
     print(f"follows {len(FOLLOWS)}")
 
     random.seed(7)
+    sighting_ids: dict[str, int] = {}
     for author, title, category, description, lat, lng in SIGHTINGS:
         response = api.post(
             "/api/sightings",
@@ -99,8 +100,10 @@ def main() -> None:
         for _ in range(random.randint(0, 25)):
             api.post(f"/api/sightings/{sighting_id}/views")
         engage(api, auth, sighting_id, author)
+        sighting_ids[title] = sighting_id
         print(f"sighting {title}")
 
+    send_messages(api, auth, ids, sighting_ids)
     print(f"\nDone. Every demo user's password is '{PASSWORD}'.")
 
 
@@ -122,6 +125,28 @@ def engage(api: httpx.Client, auth, sighting_id: int, author: str) -> None:
         if random.random() < 0.4:
             api.post(f"/api/engagement/sightings/{sighting_id}/comments",
                      json={"text": random.choice(COMMENTS)}, headers=auth(username))
+
+
+# (sender, recipient, text, title of a sighting to share or None)
+MESSAGES = [
+    ("ana_birds", "tiago_wild", "Your hoopoe photo is amazing. Where was it?", None),
+    ("tiago_wild", "ana_birds", "Thanks! Near the dunes north of Matosinhos, early morning.", None),
+    ("ana_birds", "tiago_wild", "", "Little egret fishing"),
+    ("rui.trails", "marta_fungi", "Found these on the Gerês trail, you'll like them", "Wild foxglove"),
+    ("marta_fungi", "rui.trails", "Going back there on Sunday?", None),
+]
+
+
+def send_messages(api: httpx.Client, auth, ids: dict[str, int], sighting_ids: dict[str, int]) -> None:
+    """A few conversations so the inbox isn't empty. Skipped if messages-service isn't running."""
+    for sender, recipient, text, shared in MESSAGES:
+        body = {"body": text, "sighting_id": sighting_ids.get(shared) if shared else None}
+        response = api.post(f"/api/messages/with/{ids[recipient]}", json=body, headers=auth(sender))
+        if response.status_code == 503:
+            print("messages-service not running: no demo messages")
+            return
+        response.raise_for_status()
+    print(f"messages {len(MESSAGES)}")
 
 
 if __name__ == "__main__":

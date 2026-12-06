@@ -166,7 +166,9 @@ def follow(
     if session.get(Follow, (me.id, user_id)) is None:
         session.add(Follow(follower_id=me.id, followee_id=user_id))
         session.commit()
-        background.add_task(notify, [user_id], "FOLLOW", me.username, f"{me.username} started following you")
+        background.add_task(
+            notify, [user_id], "FOLLOW", me.username, f"{me.username} started following you", actor_id=me.id
+        )
 
 
 @app.delete("/users/{user_id}/follow", status_code=204, tags=["follows"])

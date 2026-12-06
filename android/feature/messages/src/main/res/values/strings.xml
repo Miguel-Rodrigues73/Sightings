@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cd_back">Back</string>
+    <string name="cd_send">Send</string>
+
+    <string name="messages_title">Messages</string>
+    <string name="messages_empty">No messages yet. Open someone\'s profile and tap Message, or send a sighting from its page.</string>
+    <string name="messages_you_prefix">You: %1$s</string>
+
+    <string name="chat_empty">Say hello to %1$s.</string>
+    <string name="chat_hint">Message</string>
+    <string name="chat_hint_offline">You\'re offline</string>
+    <string name="chat_shared_label">Shared sighting</string>
+    <string name="chat_shared_untitled">Open sighting</string>
+
+    <string name="share_title">Send to…</string>
+    <string name="share_note">Add a note (optional)</string>
+    <string name="share_search">Search people</string>
+    <string name="share_following">People you follow</string>
+    <string name="share_no_following">You don\'t follow anyone yet. Search for someone above.</string>
+    <string name="share_no_results">No one found.</string>
+    <string name="share_send">Send</string>
+    <string name="share_sent">Sent</string>
+    <string name="share_retry">Retry</string>
+</resources>

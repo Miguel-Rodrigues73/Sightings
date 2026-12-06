@@ -122,3 +122,55 @@ data class ListDetailDto(
 
 @Serializable
 data class ListNameRequest(val name: String)
+
+// --- messages-service ----------------------------------------------------------------------
+
+@Serializable
+data class ConversationDto(
+    @SerialName("user_id") val userId: Long,
+    val username: String,
+    @SerialName("last_body") val lastBody: String,
+    @SerialName("last_from_me") val lastFromMe: Boolean,
+    @SerialName("last_at") val lastAt: String,
+    val unread: Int = 0,
+)
+
+@Serializable
+data class MessageDto(
+    val id: Long,
+    @SerialName("sender_id") val senderId: Long,
+    @SerialName("sender_username") val senderUsername: String,
+    @SerialName("recipient_id") val recipientId: Long,
+    val body: String = "",
+    @SerialName("sighting_id") val sightingId: Long? = null,
+    @SerialName("sighting_title") val sightingTitle: String? = null,
+    @SerialName("created_at") val createdAt: String,
+    val read: Boolean = false,
+)
+
+@Serializable
+data class SendMessageRequest(
+    val body: String,
+    @SerialName("sighting_id") val sightingId: Long? = null,
+    @SerialName("recipient_username") val recipientUsername: String? = null,
+)
+
+@Serializable
+data class CountDto(val count: Int)
+
+// --- notifications-service -----------------------------------------------------------------
+
+@Serializable
+data class NotificationDto(
+    val id: Long,
+    val type: String,
+    @SerialName("actor_id") val actorId: Long? = null,
+    @SerialName("actor_username") val actorUsername: String,
+    val text: String,
+    @SerialName("sighting_id") val sightingId: Long? = null,
+    @SerialName("created_at") val createdAt: String,
+    val read: Boolean = false,
+)
+
+@Serializable
+data class NotificationUnreadDto(val count: Int, @SerialName("latest_id") val latestId: Long = 0)

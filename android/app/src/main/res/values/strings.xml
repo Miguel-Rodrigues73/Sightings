@@ -4,6 +4,8 @@
 
     <string name="nav_feed">Feed</string>
     <string name="nav_capture">Post</string>
+    <string name="nav_messages">Messages</string>
+    <string name="nav_activity">Activity</string>
     <string name="nav_profile">Profile</string>
 
 </resources>

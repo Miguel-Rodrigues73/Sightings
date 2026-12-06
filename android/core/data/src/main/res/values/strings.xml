@@ -5,4 +5,7 @@
     <string name="upload_published_title">Sighting published</string>
     <string name="upload_published_one">\"%1$s\" is now live</string>
     <string name="upload_published_many">%1$d sightings are now live</string>
+    <string name="inbox_channel_name">Activity</string>
+    <string name="inbox_channel_description">New followers, likes, comments, sightings from people you follow, and messages.</string>
+    <string name="inbox_many_title">%1$d new notifications</string>
 </resources>

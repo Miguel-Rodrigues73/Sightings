@@ -2,8 +2,7 @@
 # Gateway: http://localhost:8080   (Android emulator: http://10.0.2.2:8080)
 #
 # One service = one API container + one database container (database-per-service).
-# The remaining services (messages, notifications, stats) are added
-# as they are built; the gateway already routes to them and answers 503 until they exist.
+# stats-service is added later; the gateway already routes to it and answers 503 until it exists.
 
 name: sightings
 
@@ -13,7 +12,7 @@ x-service-env: &service-env
   USERS_URL: http://users:8000
   SIGHTINGS_URL: http://sightings:8000
   ENGAGEMENT_URL: http://engagement:8000
-  NOTIFICATIONS_URL: ${NOTIFICATIONS_URL:-}
+  NOTIFICATIONS_URL: http://notifications:8000
 
 x-postgres: &postgres
   image: postgres:16-alpine
@@ -145,9 +144,67 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # --- messages-service -----------------------------------------------------------------
+  messages-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_USER: messages
+      POSTGRES_DB: messages
+    volumes:
+      - messages-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U messages -d messages"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  messages:
+    build:
+      context: .
+      dockerfile: services/messages/Dockerfile
+    environment:
+      <<: *service-env
+      SERVICE_NAME: messages
+      DATABASE_URL: postgresql+psycopg://messages:${DB_PASSWORD}@messages-db:5432/messages
+    depends_on:
+      messages-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # --- notifications-service ------------------------------------------------------------
+  notifications-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_USER: notifications
+      POSTGRES_DB: notifications
+    volumes:
+      - notifications-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notifications -d notifications"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  notifications:
+    build:
+      context: .
+      dockerfile: services/notifications/Dockerfile
+    environment:
+      <<: *service-env
+      SERVICE_NAME: notifications
+      DATABASE_URL: postgresql+psycopg://notifications:${DB_PASSWORD}@notifications-db:5432/notifications
+    depends_on:
+      notifications-db:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   users-db-data:
   sightings-db-data:
   sightings-media:
   engagement-db-data:
   lists-db-data:
+  messages-db-data:
+  notifications-db-data:

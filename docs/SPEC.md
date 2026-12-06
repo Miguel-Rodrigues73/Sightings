@@ -181,31 +181,40 @@ list_items(list_id FK, sighting_id, added_at)    PK(list_id, sighting_id)
 ### 4.5 messages-service (messaging and sharing)
 
 ```
-messages(id PK, sender_id, sender_username, recipient_id, recipient_username, text,
-         sighting_id?, created_at, read_at?)
+messages(id PK, sender_id, sender_username, recipient_id, recipient_username, body,
+         sighting_id?, sighting_title?, created_at, read_at?)
 ```
+
+Usernames and the shared sighting's title are copied when the message is sent, so conversations
+still read well when users- or sightings-service is down. Sending checks that the recipient and
+the sighting exist (404 if not); if those services can't be reached the message is still
+delivered (graceful degradation).
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/messages/conversations` 🔒 | one row per other user with last message and unread count |
-| GET | `/api/messages/with/{userId}` 🔒 | thread (marks as read) |
-| POST | `/api/messages` 🔒 | `{recipient_id, text, sighting_id?}` — sharing = message with `sighting_id` |
+| GET | `/api/messages/conversations` 🔒 | one row per other user: last message, time, unread count |
+| GET | `/api/messages/with/{userId}?after_id=` 🔒 | thread, oldest first (latest 100, or only newer than `after_id` for polling); marks theirs as read |
+| POST | `/api/messages/with/{userId}` 🔒 | `{body, sighting_id?, recipient_username?}` — sharing = message with `sighting_id` |
+| GET | `/api/messages/unread-count` 🔒 | `{count}` for the badge |
 
 ### 4.6 notifications-service
 
 ```
-notifications(id PK, user_id, type, actor_username, sighting_id?, text, created_at, read)
-type ∈ NEW_SIGHTING | COMMENT | RATING | LIKE | FOLLOW | MESSAGE | SHARE
+notifications(id PK, user_id, type, actor_id?, actor_username, text, sighting_id?, created_at, read)
+type ∈ NEW_SIGHTING | COMMENT | RATING | LIKE | FOLLOW | MESSAGE
 ```
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/notifications?since_id=` 🔒 | new notifications |
+| GET | `/api/notifications?after_id=&limit=` 🔒 | newest first; `after_id` = only newer (polling) |
+| GET | `/api/notifications/unread-count` 🔒 | `{count, latest_id}` for the badge and the poller |
 | POST | `/api/notifications/read` 🔒 | mark all read |
-| POST | `/internal/events` | producers push events (fan-out done by the producer) |
+| POST | `/api/notifications/{id}/read` 🔒 | mark one read |
+| POST | `/internal/events` | producers push events (fan-out done by the producer); inbox pruned to 200 per user |
 
 Producers: sightings (new sighting → followers), engagement (comment, rating, like → author),
-users (follow), messages (message, share).
+users (follow), messages (message or shared sighting → recipient). `actor_id` and
+`sighting_id` let the app open the right screen (chat, profile or sighting).
 
 ### 4.7 stats-service (dashboard aggregator, no database)
 
@@ -224,8 +233,8 @@ repository providers and ViewModel factories).
 
 | Module | Content |
 |---|---|
-| `:app` | Application + AppContainer, MainActivity, NavHost, bottom bar, notification worker |
-| `:core:data` | domain models, Retrofit APIs + DTOs, Room cache, DataStore session, repositories, connectivity observer, upload queue worker |
+| `:app` | Application + AppContainer, MainActivity (deep links), NavHost, bottom bar with badges |
+| `:core:data` | domain models, Retrofit APIs + DTOs, Room cache, DataStore session, repositories, connectivity observer, upload queue worker, inbox poller + system notifications |
 | `:core:ui` | theme, shared composables (sighting card, banners, rating bar, category chips) |
 | `:feature:auth` | login, register (with interests) |
 | `:feature:feed` | For you / Explore, search, category filter, sort |
@@ -233,7 +242,8 @@ repository providers and ViewModel factories).
 | `:feature:capture` | camera capture, gallery import, permissions, location + sensors, publish |
 | `:feature:profile` | profile, edit profile, follow, followers/following, user search |
 | `:feature:lists` | favourite lists |
-| `:feature:messages` | conversations, chat, share target picker |
+| `:feature:messages` | conversations, chat, send a sighting to someone |
+| `:feature:notifications` | activity inbox, notification permission |
 | `:feature:dashboard` | stats dashboard with ratings histogram |
 
 Dependency rule: features depend on `:core:*` only, never on each other; `:app` wires them.

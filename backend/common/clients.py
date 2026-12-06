@@ -42,14 +42,32 @@ def internal_send(method: str, base_url: str, path: str, json: Any) -> bool:
         return False
 
 
+def internal_lookup(base_url: str, path: str) -> tuple[str, Any | None]:
+    """('ok', body) if it exists, ('missing', None) on 404, ('down', None) if we can't tell."""
+    if not base_url:
+        return "down", None
+    try:
+        response = httpx.get(f"{base_url}{path}", headers=_HEADERS, timeout=INTERNAL_TIMEOUT_SECONDS)
+        if response.status_code == 404:
+            return "missing", None
+        response.raise_for_status()
+        return "ok", response.json()
+    except httpx.HTTPError as exc:
+        log.warning("GET %s%s failed: %s", base_url, path, exc)
+        return "down", None
+
+
 def notify(
     user_ids: list[int],
     type_: str,
     actor_username: str,
     text: str,
     sighting_id: int | None = None,
+    actor_id: int | None = None,
 ) -> None:
-    """Push an event to notifications-service. Best effort: run it as a BackgroundTask."""
+    """Push an event to notifications-service. Best effort: run it as a BackgroundTask.
+
+    actor_id lets the app open the actor's profile (FOLLOW) or the chat (MESSAGE)."""
     recipients = sorted(set(user_ids))
     if not recipients:
         return
@@ -61,6 +79,7 @@ def notify(
             "user_ids": recipients,
             "type": type_,
             "actor_username": actor_username,
+            "actor_id": actor_id,
             "sighting_id": sighting_id,
             "text": text,
         },

@@ -37,4 +37,5 @@
         <item quantity="one">%d follower</item>
         <item quantity="other">%d followers</item>
     </plurals>
+    <string name="action_message">Message</string>
 </resources>

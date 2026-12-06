@@ -86,7 +86,7 @@ def after_change(
 ) -> None:
     background.add_task(sync_counters, sighting_id)
     if ref is not None and ref["author_id"] != actor.id:
-        background.add_task(notify, [ref["author_id"]], type_, actor.username, text, sighting_id)
+        background.add_task(notify, [ref["author_id"]], type_, actor.username, text, sighting_id, actor.id)
 
 
 # --- summary -------------------------------------------------------------------------------
