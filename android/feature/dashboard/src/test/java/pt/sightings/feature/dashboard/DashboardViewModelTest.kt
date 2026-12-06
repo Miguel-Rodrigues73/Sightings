@@ -78,5 +78,7 @@ class DashboardViewModelTest {
             calls++
             return next
         }
+
+        override suspend fun badges(userId: Long) = Result.success(emptyList<pt.sightings.core.data.model.Badge>())
     }
 }

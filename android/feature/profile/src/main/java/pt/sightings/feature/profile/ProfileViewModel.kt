@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pt.sightings.core.data.error.ErrorKind
 import pt.sightings.core.data.error.errorKind
+import pt.sightings.core.data.model.Badge
 import pt.sightings.core.data.model.NetworkStatus
 import pt.sightings.core.data.model.Sighting
 import pt.sightings.core.data.model.User
@@ -30,6 +31,8 @@ data class ProfileUiState(
     val userId: Long? = null,
     val user: User? = null,
     val sightings: List<Sighting> = emptyList(),
+    /** Badges this person has earned (from stats-service); empty if none or it can't be reached. */
+    val earnedBadges: List<Badge> = emptyList(),
     val currentUserId: Long? = null,
     val isLoading: Boolean = false,
     val isFollowBusy: Boolean = false,
@@ -52,6 +55,8 @@ class ProfileViewModel(
     private val sightings: SightingRepository,
     private val auth: AuthRepository,
     networkStatus: Flow<NetworkStatus>,
+    /** Someone's badges. Optional so the profile works (without badges) when it isn't given. */
+    private val loadBadges: suspend (userId: Long) -> Result<List<Badge>> = { Result.success(emptyList()) },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState(userId = targetUserId))
@@ -67,6 +72,7 @@ class ProfileViewModel(
                         userId = profileId,
                         user = if (profileId == it.userId) it.user else null,
                         sightings = if (profileId == it.userId) it.sightings else emptyList(),
+                        earnedBadges = if (profileId == it.userId) it.earnedBadges else emptyList(),
                         error = null,
                     )
                 }
@@ -88,6 +94,12 @@ class ProfileViewModel(
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
             sightings.refreshByAuthor(id) // cached list updates by itself
+            // Badges are extra: if stats-service is down the profile still shows, just without them.
+            launch {
+                loadBadges(id).onSuccess { badges ->
+                    _uiState.update { if (it.userId == id) it.copy(earnedBadges = badges.filter { b -> b.earned }) else it }
+                }
+            }
             users.user(id)
                 .onSuccess { user -> _uiState.update { it.copy(user = user, isLoading = false, error = null) } }
                 .onFailure { e ->
@@ -129,8 +141,9 @@ class ProfileViewModel(
             sightings: SightingRepository,
             auth: AuthRepository,
             networkStatus: Flow<NetworkStatus>,
+            loadBadges: suspend (userId: Long) -> Result<List<Badge>>,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { ProfileViewModel(targetUserId, users, sightings, auth, networkStatus) }
+            initializer { ProfileViewModel(targetUserId, users, sightings, auth, networkStatus, loadBadges) }
         }
     }
 }

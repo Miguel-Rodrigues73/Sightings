@@ -136,11 +136,16 @@ class SightingDetailViewModel(
         }
     }
 
-    /** Tapping the star you already gave clears it to 0 stars. */
+    /** Sets your rating, 0–5 stars. Giving the value you already gave changes nothing. */
     fun onRate(stars: Int) {
-        val current = _uiState.value.engagement?.myRating
-        val newValue = if (current == stars) 0 else stars
-        react { engagementRepository.rate(sightingId, newValue) }
+        if (stars !in 0..5 || _uiState.value.engagement?.myRating == stars) return
+        react { engagementRepository.rate(sightingId, stars) }
+    }
+
+    /** Takes your rating away completely: it leaves the average and stops counting for badges. */
+    fun onRemoveRating() {
+        if (_uiState.value.engagement?.myRating == null) return
+        react { engagementRepository.removeRating(sightingId) }
     }
 
     fun onToggleLike() {

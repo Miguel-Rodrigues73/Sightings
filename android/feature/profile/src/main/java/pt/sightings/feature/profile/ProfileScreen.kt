@@ -44,10 +44,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import pt.sightings.core.data.model.Badge
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.Sighting
 import pt.sightings.core.data.model.User
 import pt.sightings.core.ui.components.Avatar
+import pt.sightings.core.ui.components.BadgeChip
 import pt.sightings.core.ui.components.ErrorBanner
 import pt.sightings.core.ui.components.LoadingState
 import pt.sightings.core.ui.components.OfflineBanner
@@ -216,6 +218,12 @@ private fun ProfileHeader(
                 user.interests.forEach { category -> InterestBadge(category) }
             }
         }
+        if (state.earnedBadges.isNotEmpty()) {
+            Text(stringResource(R.string.profile_badges_title), style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                state.earnedBadges.forEach { badge -> BadgeChip(badge) }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = { onFollowersClick(user.id) }) {
                 Text(resources.getQuantityString(R.plurals.followers_count, user.followersCount, user.followersCount))
@@ -310,6 +318,10 @@ private fun ProfilePreview() {
                 userId = 2,
                 currentUserId = 1,
                 user = User(2, "ana_birds", "Birdwatcher from Porto.", listOf(Category.BIRD, Category.HERP), 12, 3, false),
+                earnedBadges = listOf(
+                    Badge("BIRDER", "Birder", "Publish 5 bird sightings", 5, 6, true),
+                    Badge("WELL_FOLLOWED", "Well followed", "Have 5 followers", 5, 12, true),
+                ),
             ),
             showBack = true, onBack = {}, onRefresh = {}, onToggleFollow = {}, onLogout = {}, onSightingClick = {},
             onFollowersClick = {}, onFollowingClick = {}, onEditProfile = {}, onMyLists = {}, onMyStats = {}, onMessage = { _, _ -> }, onLogin = {}, onCreateAccount = {},

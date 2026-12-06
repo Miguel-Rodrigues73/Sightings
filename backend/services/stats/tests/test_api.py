@@ -27,8 +27,10 @@ SIGHTINGS = [
 ]
 
 
-def fake_services(sightings_up=True, engagement_up=True):
+def fake_services(sightings_up=True, engagement_up=True, users_up=True):
     def fake_get(base_url, path, params=None):
+        if path == "/users/1":
+            return {"id": 1, "username": "ana", "followers_count": 6} if users_up else None
         if path == "/internal/sightings":
             assert params == {"author_id": 1}
             return SIGHTINGS if sightings_up else None
@@ -82,3 +84,57 @@ def test_sightings_down_still_answers(monkeypatch):
     assert stats["unavailable"] == ["sightings"]
     assert stats["totals"] is None and stats["rating_histogram"] is None and stats["top_sightings"] == []
     assert stats["given"] == {"likes": 5, "ratings": 4, "comments": 3}
+
+
+def badge(stats, badge_id):
+    return next(b for b in stats["badges"] if b["id"] == badge_id)
+
+
+def test_badges_on_the_dashboard(monkeypatch):
+    monkeypatch.setattr(main, "internal_get", fake_services())
+    with TestClient(app) as client:
+        stats = client.get("/stats/me", headers=ANA).json()
+    assert badge(stats, "FIRST_SIGHTING") == {
+        "id": "FIRST_SIGHTING", "title": "First sighting", "description": "Publish your first sighting",
+        "target": 1, "current": 3, "earned": True,
+    }
+    assert badge(stats, "FIELD_RECORDER")["current"] == 2 and not badge(stats, "FIELD_RECORDER")["earned"]
+    assert badge(stats, "WELL_FOLLOWED")["earned"]  # 6 followers
+    assert badge(stats, "CRITIC")["current"] == 4  # ratings given
+    assert badge(stats, "EXPLORER")["current"] == 0  # no locations in these sightings
+    earned = [b["earned"] for b in stats["badges"]]
+    assert earned == sorted(earned, reverse=True)  # earned ones first
+
+
+def test_badges_when_services_are_down(monkeypatch):
+    monkeypatch.setattr(main, "internal_get", fake_services(engagement_up=False, users_up=False))
+    with TestClient(app) as client:
+        stats = client.get("/stats/me", headers=ANA).json()
+    assert badge(stats, "CRITIC")["current"] is None and not badge(stats, "CRITIC")["earned"]
+    assert badge(stats, "WELL_FOLLOWED")["current"] is None
+    assert badge(stats, "FIRST_SIGHTING")["earned"]  # sightings-service still answers
+
+
+def test_public_badges_and_explorer_distance(monkeypatch):
+    porto = {"id": 1, "category": "BIRD", "source": "LIVE", "like_count": 12, "latitude": 41.15, "longitude": -8.61}
+    geres = {"id": 2, "category": "FUNGI", "source": "LIVE", "like_count": 0, "latitude": 41.73, "longitude": -8.16,
+             "audio_url": "/media/a.m4a"}
+    fern = {"id": 3, "category": "PLANT", "source": "IMPORTED", "like_count": 1, "latitude": None, "longitude": None}
+
+    def fake_get(base_url, path, params=None):
+        if path == "/internal/sightings":
+            assert params == {"author_id": 7}
+            return [porto, geres, fern]
+        if path == "/internal/engagement/users/7/given":
+            return {"likes": 0, "ratings": 10, "comments": 0}
+        return None  # users-service down
+
+    monkeypatch.setattr(main, "internal_get", fake_get)
+    with TestClient(app) as client:
+        result = client.get("/stats/users/7/badges").json()  # public: no login needed
+    assert result["partial"] is True  # followers couldn't be checked
+    by_id = {b["id"]: b for b in result["badges"]}
+    assert by_id["EXPLORER"]["earned"] and 70 <= by_id["EXPLORER"]["current"] <= 80  # Porto to Geres
+    assert by_id["CROWD_FAVOURITE"]["earned"] and by_id["CRITIC"]["earned"]
+    assert by_id["ALL_ROUNDER"]["current"] == 3
+    assert by_id["SOUND_HUNTER"]["current"] == 1

@@ -51,4 +51,7 @@
     <string name="cd_sound_retry">Try playing again</string>
     <string name="sound_unavailable">Can\'t play the sound right now.</string>
     <string name="source_with_sound">%1$s · sound</string>
+    <string name="badge_earned">Earned</string>
+    <string name="badge_progress">%1$d / %2$d</string>
+    <string name="badge_unknown">Can\'t check right now</string>
 </resources>

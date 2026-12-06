@@ -7,8 +7,10 @@ from pydantic import BaseModel
 from common.app_factory import create_app
 from common.auth import CurrentUser, require_user
 from common.clients import internal_get
-from common.config import ENGAGEMENT_URL, SIGHTINGS_URL
+from common.config import ENGAGEMENT_URL, SIGHTINGS_URL, USERS_URL
 from common.db import utcnow
+
+from .badges import BadgeOut, Inputs, compute_badges, earned_first
 
 app = create_app(
     title="Sightings · stats-service",
@@ -67,6 +69,7 @@ class StatsOut(BaseModel):
     top_sightings: list[TopSighting]
     rating_histogram: list[int] | None  # index = stars 0..5; None when engagement-service is down
     given: Given | None  # what you gave others; None when engagement-service is down
+    badges: list[BadgeOut]  # earned first, then the closest to being earned
     partial: bool
     unavailable: list[str]  # e.g. ["engagement"]
     generated_at: datetime
@@ -146,7 +149,35 @@ def my_stats(me: CurrentUser = Depends(require_user)) -> StatsOut:
         ],
         rating_histogram=histogram,
         given=given,
+        badges=earned_first(
+            compute_badges(
+                Inputs(
+                    sightings=None if "sightings" in unavailable else sightings,
+                    given=given_body,
+                    followers=_followers(me.id),
+                ),
+            ),
+        ),
         partial=bool(unavailable),
         unavailable=unavailable,
         generated_at=now,
     )
+
+
+def _followers(user_id: int) -> int | None:
+    user = internal_get(USERS_URL, f"/users/{user_id}")
+    return user["followers_count"] if user else None
+
+
+class BadgesOut(BaseModel):
+    badges: list[BadgeOut]
+    partial: bool  # some badges couldn't be checked (current = null)
+
+
+@app.get("/stats/users/{user_id}/badges", response_model=BadgesOut, tags=["stats"])
+def user_badges(user_id: int) -> BadgesOut:
+    """Anyone's badges (shown on profiles, visitors included)."""
+    sightings = internal_get(SIGHTINGS_URL, "/internal/sightings", params={"author_id": user_id})
+    given = internal_get(ENGAGEMENT_URL, f"/internal/engagement/users/{user_id}/given")
+    badges = compute_badges(Inputs(sightings=sightings, given=given, followers=_followers(user_id)))
+    return BadgesOut(badges=earned_first(badges), partial=any(b.current is None for b in badges))

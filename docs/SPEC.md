@@ -162,7 +162,8 @@ likes(sighting_id, user_id, created_at)                   PK(sighting_id, user_i
 |---|---|---|
 | GET | `/api/engagement/sightings/{id}` | `{comment_count, like_count, rating_avg, rating_count, my_rating?, liked_by_me?}` |
 | GET / POST | `/api/engagement/sightings/{id}/comments` | list / add 🔒 |
-| PUT | `/api/engagement/sightings/{id}/rating` 🔒 | `{stars}` |
+| PUT | `/api/engagement/sightings/{id}/rating` 🔒 | `{stars}` (0–5; replaces your previous rating) |
+| DELETE | `/api/engagement/sightings/{id}/rating` 🔒 | remove your rating (it leaves the average) |
 | PUT / DELETE | `/api/engagement/sightings/{id}/like` 🔒 | like / unlike |
 | GET | `/internal/engagement/histogram?sighting_ids=` | ratings histogram 0..5 |
 
@@ -227,11 +228,29 @@ Totals still work with engagement down, because sightings-service keeps the deno
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/stats/me` 🔒 | `{totals{sightings, live, imported, views, likes, comments, ratings, avg_rating}, per_category[], per_month[6], top_sightings[3], rating_histogram[6], given{likes, ratings, comments}, partial, unavailable[], generated_at}` |
+| GET | `/api/stats/me` 🔒 | `{totals{sightings, live, imported, views, likes, comments, ratings, avg_rating}, per_category[], per_month[6], top_sightings[3], rating_histogram[6], given{likes, ratings, comments}, badges[], partial, unavailable[], generated_at}` |
+| GET | `/api/stats/users/{id}/badges` | Anyone's badges, for profiles: `{badges[], partial}` |
 
 Internal sources: `GET /internal/sightings?author_id=` (sightings),
 `GET /internal/engagement/histogram?sighting_ids=` and
-`GET /internal/engagement/users/{id}/given` (engagement).
+`GET /internal/engagement/users/{id}/given` (engagement), `GET /users/{id}` (followers count).
+
+**Achievement badges** are worked out on each request from the same sources, so nothing new is
+stored and nothing can get out of sync. Each badge is `{id, title, description, target,
+current, earned}`, sorted earned first, then the closest to being earned. If the service a badge
+depends on is down, its `current` is `null` ("can't check right now") and the rest still show.
+
+| Badge | Target | Source |
+|---|---|---|
+| First sighting · Field regular | 1 · 10 sightings | sightings |
+| Field recorder | 5 live sightings (captured with the phone's sensors) | sightings |
+| Sound hunter | 3 sightings with a recorded sound | sightings |
+| Birder · Botanist | 5 bird · 5 plant sightings | sightings |
+| All-rounder | sightings in 5 categories | sightings |
+| Explorer | two sightings ≥ 10 km apart (haversine) | sightings |
+| Crowd favourite | 10 likes on one sighting | sightings (denormalised counter) |
+| Critic · Commentator | 10 ratings · 10 comments given | engagement |
+| Well followed | 5 followers | users |
 
 ## 5. Android app
 
@@ -246,10 +265,10 @@ repository providers and ViewModel factories).
 |---|---|
 | `:app` | Application + AppContainer, MainActivity (deep links), NavHost, bottom bar with badges |
 | `:core:data` | domain models, Retrofit APIs + DTOs, Room cache, DataStore session, repositories, connectivity observer, upload queue worker, inbox poller + system notifications |
-| `:core:ui` | theme, shared composables (sighting card, banners, rating bar, category chips) |
+| `:core:ui` | theme, shared composables (sighting card and tile, banners, avatar, achievement badges, sound player), window-size helper |
 | `:feature:auth` | login, register (with interests) |
 | `:feature:feed` | For you / Explore, search, category filter, sort |
-| `:feature:sighting` | detail, comments, rating, like, add to list, share |
+| `:feature:sighting` | detail, comments, tap-or-slide rating (0–5) with remove, like, add to list, share |
 | `:feature:capture` | camera capture, gallery import, permissions, location + sensors, publish |
 | `:feature:profile` | profile, edit profile, follow, followers/following, user search |
 | `:feature:lists` | favourite lists |

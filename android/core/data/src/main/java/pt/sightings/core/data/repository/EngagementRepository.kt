@@ -20,6 +20,8 @@ interface EngagementRepository {
     suspend fun addComment(sightingId: Long, text: String): Result<Comment>
     suspend fun deleteComment(commentId: Long): Result<Unit>
     suspend fun rate(sightingId: Long, stars: Int): Result<Engagement>
+    /** Takes your rating away (unlike a 0★ rating, it no longer counts anywhere). */
+    suspend fun removeRating(sightingId: Long): Result<Engagement>
     suspend fun setLiked(sightingId: Long, liked: Boolean): Result<Engagement>
 }
 
@@ -42,6 +44,8 @@ class DefaultEngagementRepository(
 
     override suspend fun rate(sightingId: Long, stars: Int) =
         io { api.rate(sightingId, RatingRequest(stars.coerceIn(0, 5))).toDomain() }
+
+    override suspend fun removeRating(sightingId: Long) = io { api.removeRating(sightingId).toDomain() }
 
     override suspend fun setLiked(sightingId: Long, liked: Boolean) = io {
         (if (liked) api.like(sightingId) else api.unlike(sightingId)).toDomain()

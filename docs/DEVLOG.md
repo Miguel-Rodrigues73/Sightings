@@ -190,3 +190,31 @@ Decisions, problems and fixes during development. Source material for the report
   `AutoMigration(2 → 3)`. On the server, `create_all()` never alters existing tables, so
   `common.db.add_missing_optional_columns()` now adds new nullable columns at startup (tested
   against a database created before the change).
+
+### Step 9c — Achievement badges
+- Twelve badges that reward using the app the way it's meant to be used: publishing, live
+  capture with the phone's sensors, recording sounds, variety of categories, distance covered,
+  and taking part (ratings, comments, followers).
+- **No new storage:** stats-service works badges out on each request from the data it already
+  gathers for the dashboard (plus the followers count from users-service), so there is no extra
+  table, no background job, and a deleted sighting simply stops counting. `GET /api/stats/me`
+  now includes `badges`, and a public `GET /api/stats/users/{id}/badges` serves profiles.
+- **Degrades like the rest of the dashboard:** a badge whose source service is down reports
+  `current: null` and the app says "can't check right now" for that badge only.
+- App: My statistics has a Badges section (two per row: earned ones coloured, locked ones faded
+  with a progress bar and "3 / 5"); profiles show the earned ones as chips under the bio. The
+  server sends ids and texts; the emoji for each id is chosen in the app (`core/ui`
+  `Badges.kt`), with a plain medal for ids it doesn't know. Badges are an extra on the profile:
+  if stats-service can't be reached the profile still loads, just without them (unit-tested).
+
+### Step 9d — Tap or slide to rate, and Remove
+- Found while testing badges: tapping your star again set the rating to **0★**, which looked
+  exactly like "not rated" but still counted (in the average and towards the Critic badge).
+- The stars now take a tap (the star you touch, 1–5) or a slide: the stars fill up to your finger
+  as you move, with a small vibration tick per star, and the value is sent once when you let go.
+  Sliding to the far left gives 0, so the whole 0–5 range is reachable. Vertical scrolling still
+  works because only a horizontal movement starts a slide. For TalkBack the bar is a 0–5 slider.
+- "You rated it 3★ · **Remove**" under the stars: Remove deletes the rating on the server (the
+  endpoint already existed), so it leaves the average, the ratings count and the badges.
+- The finger-position maths is unit-tested; the server test now covers removing a rating.
+

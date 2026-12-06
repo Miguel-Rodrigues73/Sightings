@@ -62,3 +62,9 @@ def test_comments_ratings_likes_and_histogram():
         given = client.get("/internal/engagement/users/1/given", headers=INTERNAL).json()
         assert given == {"likes": 0, "ratings": 1, "comments": 1}
         assert client.get("/internal/engagement/users/2/given", headers=INTERNAL).json()["comments"] == 0
+
+        # removing a rating really deletes it (not a 0): counts, average and "given" go back down
+        summary = client.delete("/engagement/sightings/5/rating", headers=ANA).json()
+        assert summary["my_rating"] is None and summary["rating_count"] == 1 and summary["rating_avg"] == 0
+        assert client.delete("/engagement/sightings/5/rating", headers=ANA).status_code == 200  # idempotent
+        assert client.get("/internal/engagement/users/1/given", headers=INTERNAL).json()["ratings"] == 0

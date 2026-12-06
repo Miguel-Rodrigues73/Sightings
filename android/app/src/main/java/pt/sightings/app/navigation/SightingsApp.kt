@@ -497,6 +497,7 @@ private fun profileViewModel(container: AppContainer, targetUserId: Long?): Prof
         sightings = container.sightingRepository,
         auth = container.authRepository,
         networkStatus = container.connectivity.status,
+        loadBadges = { userId -> container.statsRepository.badges(userId) },
     ),
 )
 

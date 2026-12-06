@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
 import pt.sightings.core.data.error.AppException
 import pt.sightings.core.data.error.ErrorKind
 import pt.sightings.core.data.error.apiCall
+import pt.sightings.core.data.model.Badge
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.DashboardStats
 import pt.sightings.core.data.model.GivenCounts
@@ -22,6 +23,7 @@ import pt.sightings.core.data.model.MonthCount
 import pt.sightings.core.data.model.Session
 import pt.sightings.core.data.model.StatsTotals
 import pt.sightings.core.data.model.TopSighting
+import pt.sightings.core.data.network.BadgeDto
 import pt.sightings.core.data.network.StatsApi
 import pt.sightings.core.data.network.StatsDto
 import java.io.IOException
@@ -35,6 +37,9 @@ interface StatsRepository {
      * `fromCache`) so the dashboard still opens offline; failure only if there is none.
      */
     suspend fun myStats(): Result<DashboardStats>
+
+    /** Someone's badges, for their profile (earned first). */
+    suspend fun badges(userId: Long): Result<List<Badge>>
 }
 
 class DefaultStatsRepository(
@@ -66,6 +71,12 @@ class DefaultStatsRepository(
         )
     }
 
+    override suspend fun badges(userId: Long): Result<List<Badge>> = withContext(ioDispatcher) {
+        apiCall { api.userBadges(userId).badges.map { it.toDomain() } }
+    }
+
+    private fun BadgeDto.toDomain() = Badge(id, title, description, target, current, earned)
+
     private fun StatsDto.toDomain() = DashboardStats(
         totals = totals?.let {
             StatsTotals(it.sightings, it.live, it.imported, it.views, it.likes, it.comments, it.ratings, it.avgRating)
@@ -87,5 +98,6 @@ class DefaultStatsRepository(
         given = given?.let { GivenCounts(it.likes, it.ratings, it.comments) },
         unavailable = unavailable,
         generatedAtMillis = parseInstant(generatedAt),
+        badges = badges.map { it.toDomain() },
     )
 }

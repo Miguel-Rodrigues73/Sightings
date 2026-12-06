@@ -25,4 +25,5 @@
     <string name="dashboard_given_likes">likes given</string>
     <string name="dashboard_given_ratings">ratings given</string>
     <string name="dashboard_given_comments">comments written</string>
+    <string name="dashboard_badges_title">Badges · %1$d of %2$d earned</string>
 </resources>

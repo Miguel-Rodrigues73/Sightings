@@ -22,7 +22,7 @@ docs/       specification (base for the report)
 | 6. Messages, send a sighting to someone, notifications (inbox, badges, system notifications) | ✅ done, tested on device |
 | 7. Stats dashboard (stats-service + My statistics screen), demo script | ✅ done, tested on device |
 | 8. Landscape layout (side rail, scrolling filters, 2-column feed), profile photos | ✅ done, tested on device |
-| 9. Extras: Nearby sort (GPS) ✅ · Discard on Post ✅ · sound recordings ✍ written, to test · badges | in progress |
+| 9. Extras: Nearby sort (GPS) ✅ · Discard on Post ✅ · sound recordings ✅ · achievement badges ✍ written, to test | in progress |
 | 10. Real demo photos, full reset, report, video | next |
 
 Demo walkthrough, including stopping services to show graceful degradation: [docs/DEMO.md](docs/DEMO.md).

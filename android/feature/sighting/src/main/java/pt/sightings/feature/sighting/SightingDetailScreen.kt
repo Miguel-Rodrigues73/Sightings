@@ -7,6 +7,8 @@ import android.net.Uri
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,14 +49,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -64,6 +75,8 @@ import coil.request.ImageRequest
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 import pt.sightings.core.data.model.Comment
 import pt.sightings.core.data.model.Engagement
 import pt.sightings.core.data.model.Sighting
@@ -95,6 +108,7 @@ fun SightingDetailRoute(
         onBack = onBack,
         onRefresh = viewModel::refresh,
         onRate = { stars -> if (state.isLoggedIn) viewModel.onRate(stars) else onLoginRequired() },
+        onRemoveRating = viewModel::onRemoveRating,
         onToggleLike = { if (state.isLoggedIn) viewModel.onToggleLike() else onLoginRequired() },
         onCommentDraftChange = viewModel::onCommentDraftChange,
         onPostComment = viewModel::onPostComment,
@@ -117,6 +131,7 @@ fun SightingDetailScreen(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onRate: (Int) -> Unit,
+    onRemoveRating: () -> Unit,
     onToggleLike: () -> Unit,
     onCommentDraftChange: (String) -> Unit,
     onPostComment: () -> Unit,
@@ -179,6 +194,7 @@ fun SightingDetailScreen(
                 state = state,
                 sighting = sighting,
                 onRate = onRate,
+                onRemoveRating = onRemoveRating,
                 onToggleLike = onToggleLike,
                 onCommentDraftChange = onCommentDraftChange,
                 onPostComment = onPostComment,
@@ -199,6 +215,7 @@ private fun DetailContent(
     state: SightingDetailUiState,
     sighting: Sighting,
     onRate: (Int) -> Unit,
+    onRemoveRating: () -> Unit,
     onToggleLike: () -> Unit,
     onCommentDraftChange: (String) -> Unit,
     onPostComment: () -> Unit,
@@ -221,6 +238,7 @@ private fun DetailContent(
                 isOwnSighting = state.isOwnSighting,
                 enabled = state.isOnline && !state.isUpdatingReaction,
                 onRate = onRate,
+                onRemoveRating = onRemoveRating,
                 onToggleLike = onToggleLike,
             )
         }
@@ -329,6 +347,7 @@ private fun Reactions(
     isOwnSighting: Boolean,
     enabled: Boolean,
     onRate: (Int) -> Unit,
+    onRemoveRating: () -> Unit,
     onToggleLike: () -> Unit,
 ) {
     val ratingAvg = engagement?.ratingAvg ?: sighting.ratingAvg
@@ -339,20 +358,7 @@ private fun Reactions(
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Your own rating if you gave one; otherwise the average (rounded) as a preview.
             val shown = engagement?.myRating ?: kotlin.math.round(ratingAvg).toInt()
-            val canRate = enabled && !isOwnSighting
-            (1..5).forEach { star ->
-                val filled = star <= shown
-                Icon(
-                    imageVector = if (filled) Icons.Filled.Star else Icons.Outlined.Star,
-                    contentDescription = null,
-                    tint = if (filled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .semantics { contentDescription = resources.getQuantityString(R.plurals.cd_rate_stars, star, star) }
-                        .clickable(enabled = canRate) { onRate(star) }
-                        .padding(4.dp),
-                )
-            }
+            StarRatingBar(shown = shown, enabled = enabled && !isOwnSighting, onRate = onRate)
             Text(
                 if (ratingCount > 0) {
                     String.format(Locale.getDefault(), "%.1f · ", ratingAvg) +
@@ -374,17 +380,114 @@ private fun Reactions(
             }
             Text(likeCount.toString(), style = MaterialTheme.typography.bodyMedium)
         }
-        Text(
-            when {
-                isOwnSighting -> stringResource(R.string.rating_own)
-                engagement?.myRating != null -> stringResource(R.string.rating_yours, engagement?.myRating ?: 0)
-                else -> resources.getQuantityString(R.plurals.views_detail, sighting.viewCount, sighting.viewCount)
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        val myRating = engagement?.myRating
+        val views = resources.getQuantityString(R.plurals.views_detail, sighting.viewCount, sighting.viewCount)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    isOwnSighting -> stringResource(R.string.rating_own)
+                    myRating != null -> stringResource(R.string.rating_yours, myRating)
+                    else -> stringResource(R.string.rating_hint, views)
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (myRating != null && !isOwnSighting) {
+                TextButton(onClick = onRemoveRating, enabled = enabled) {
+                    Text(stringResource(R.string.action_remove_rating))
+                }
+            }
+        }
     }
 }
+
+/**
+ * Five stars you can tap or slide across. A tap gives the star you touched (1–5). Sliding fills
+ * the stars up to your finger as you move, with a small tick on each change, and sends the
+ * value when you let go; sliding off to the left of the stars gives 0. Only one request is sent
+ * per gesture. For TalkBack it behaves like a slider from 0 to 5.
+ */
+@Composable
+private fun StarRatingBar(shown: Int, enabled: Boolean, onRate: (Int) -> Unit) {
+    var dragValue by remember { mutableStateOf<Int?>(null) }
+    // What you just picked stays on screen until the server answers (the bar is disabled while
+    // it works and enabled again afterwards), so the stars don't jump back for a moment.
+    var sentValue by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(enabled) { if (enabled) sentValue = null }
+    val value = dragValue ?: sentValue ?: shown
+    val haptics = LocalHapticFeedback.current
+    val currentOnRate by rememberUpdatedState(onRate)
+    fun send(stars: Int) {
+        sentValue = stars
+        currentOnRate(stars)
+    }
+    val starPx = with(LocalDensity.current) { STAR_SIZE.toPx() }
+    val label = stringResource(R.string.cd_rating_bar)
+    val stateText = LocalContext.current.resources.getQuantityString(R.plurals.cd_stars, value, value)
+    Row(
+        modifier = Modifier
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                stateDescription = stateText
+                progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), 0f..5f, steps = 4)
+                if (enabled) {
+                    setProgress { target ->
+                        send(target.roundToInt().coerceIn(0, 5))
+                        true
+                    }
+                }
+            }
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                detectTapGestures { offset -> send(starTapped(offset.x, starPx)) }
+            }
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                fun follow(x: Float) {
+                    val next = starsUnderFinger(x, starPx)
+                    if (next != dragValue) {
+                        if (dragValue != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        dragValue = next
+                    }
+                }
+                detectHorizontalDragGestures(
+                    onDragStart = { offset -> follow(offset.x) },
+                    onDragEnd = {
+                        dragValue?.let { send(it) }
+                        dragValue = null
+                    },
+                    onDragCancel = { dragValue = null },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        follow(change.position.x)
+                    },
+                )
+            },
+    ) {
+        (1..5).forEach { star ->
+            val filled = star <= value
+            Icon(
+                imageVector = if (filled) Icons.Filled.Star else Icons.Outlined.Star,
+                contentDescription = null,
+                tint = if (filled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline,
+                modifier = Modifier.size(STAR_SIZE).padding(4.dp),
+            )
+        }
+    }
+}
+
+private val STAR_SIZE = 36.dp
+
+/** The star a tap landed on, 1–5. */
+internal fun starTapped(x: Float, starPx: Float): Int = ((x / starPx).toInt() + 1).coerceIn(1, 5)
+
+/**
+ * How many stars a slide fills: up to and including the star under the finger. The left third of
+ * the first star, and anything further left, is 0, so a zero is easy to reach.
+ */
+internal fun starsUnderFinger(x: Float, starPx: Float): Int =
+    if (x < starPx * 0.3f) 0 else ceil(x / starPx).toInt().coerceIn(1, 5)
 
 /** The sensor data recorded with a live capture: what makes this a *mobile* app. */
 @Composable
@@ -572,7 +675,7 @@ private fun DetailPreview() {
                 commentsLoaded = true,
                 currentUserId = 3,
             ),
-            onBack = {}, onRefresh = {}, onRate = {}, onToggleLike = {}, onCommentDraftChange = {},
+            onBack = {}, onRefresh = {}, onRate = {}, onRemoveRating = {}, onToggleLike = {}, onCommentDraftChange = {},
             onPostComment = {}, onDeleteComment = {}, onLoginRequired = {}, onAuthorClick = {},
             onShare = {}, onOpenMap = {}, onSaveToList = {}, onSendToUser = { _, _ -> }, onDelete = {},
         )

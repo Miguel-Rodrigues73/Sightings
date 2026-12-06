@@ -238,6 +238,17 @@ data class TopSighting(
 /** What you gave others: your engagement history. */
 data class GivenCounts(val likes: Int, val ratings: Int, val comments: Int)
 
+/** An achievement, worked out by stats-service from what you've done. */
+data class Badge(
+    val id: String,
+    val title: String,
+    val description: String,
+    val target: Int,
+    /** Progress towards [target]; null when it can't be checked right now (a service is down). */
+    val current: Int?,
+    val earned: Boolean,
+)
+
 data class DashboardStats(
     /** null when sightings-service was down. */
     val totals: StatsTotals?,
@@ -252,4 +263,6 @@ data class DashboardStats(
     val generatedAtMillis: Long,
     /** True when this is the last saved copy, shown because the server couldn't be reached. */
     val fromCache: Boolean = false,
+    /** Earned first, then the closest to being earned. */
+    val badges: List<Badge> = emptyList(),
 )

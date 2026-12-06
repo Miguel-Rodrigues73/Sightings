@@ -7,8 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,12 +51,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import pt.sightings.core.data.model.Badge
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.DashboardStats
 import pt.sightings.core.data.model.GivenCounts
 import pt.sightings.core.data.model.MonthCount
 import pt.sightings.core.data.model.StatsTotals
 import pt.sightings.core.data.model.TopSighting
+import pt.sightings.core.ui.components.BadgeTile
 import pt.sightings.core.ui.components.ErrorBanner
 import pt.sightings.core.ui.components.LoadingState
 import pt.sightings.core.ui.components.OfflineBanner
@@ -129,6 +133,16 @@ private fun DashboardContent(stats: DashboardStats, onSightingClick: (Long) -> U
         }
 
         stats.totals?.let { totals -> item { TotalsSection(totals) } }
+
+        if (stats.badges.isNotEmpty()) {
+            item {
+                Section(
+                    stringResource(R.string.dashboard_badges_title, stats.badges.count { it.earned }, stats.badges.size),
+                ) {
+                    BadgeGrid(stats.badges)
+                }
+            }
+        }
 
         val histogram = stats.ratingHistogram
         if (histogram != null && histogram.sum() > 0) {
@@ -301,6 +315,19 @@ private fun BarChart(values: List<Int>, labels: List<String>, description: Strin
     }
 }
 
+/** Two badges per row (a LazyColumn item can't hold a lazy grid). */
+@Composable
+private fun BadgeGrid(badges: List<Badge>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        badges.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+                pair.forEach { BadgeTile(it, Modifier.weight(1f).fillMaxHeight()) }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
 @Composable
 private fun CategoryBars(counts: List<Pair<Category, Int>>) {
     val max = (counts.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
@@ -386,6 +413,11 @@ private fun DashboardPreview() {
                     given = GivenCounts(22, 15, 9),
                     unavailable = emptyList(),
                     generatedAtMillis = System.currentTimeMillis(),
+                    badges = listOf(
+                        Badge("FIRST_SIGHTING", "First sighting", "Publish your first sighting", 1, 12, true),
+                        Badge("BIRDER", "Birder", "Publish 5 bird sightings", 5, 5, true),
+                        Badge("CRITIC", "Critic", "Rate 10 sightings", 10, 7, false),
+                    ),
                 ),
             ),
             onBack = {}, onRefresh = {}, onSightingClick = {},

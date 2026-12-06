@@ -18,7 +18,10 @@
 
     <string name="rating_none">No ratings yet</string>
     <string name="rating_own">This is your sighting</string>
-    <string name="rating_yours">You rated it %1$d★ · tap the same star again to clear</string>
+    <string name="rating_yours">You rated it %1$d★</string>
+    <string name="rating_hint">%1$s · tap or slide the stars to rate</string>
+    <string name="action_remove_rating">Remove</string>
+    <string name="cd_rating_bar">Rating</string>
 
     <string name="field_data_title">Field data</string>
     <string name="field_data_imported">Imported from the gallery: no sensor data was recorded.</string>
@@ -48,9 +51,9 @@
         <item quantity="one">%d view</item>
         <item quantity="other">%d views</item>
     </plurals>
-    <plurals name="cd_rate_stars">
-        <item quantity="one">Rate %d star</item>
-        <item quantity="other">Rate %d stars</item>
+    <plurals name="cd_stars">
+        <item quantity="one">%d star</item>
+        <item quantity="other">%d stars</item>
     </plurals>
     <string name="cd_send_to_user">Send to someone</string>
     <string name="detail_sound_title">Recorded sound</string>

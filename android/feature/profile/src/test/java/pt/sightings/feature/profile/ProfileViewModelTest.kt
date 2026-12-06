@@ -21,6 +21,7 @@ import org.junit.Before
 import org.junit.Test
 import pt.sightings.core.data.error.AppException
 import pt.sightings.core.data.error.ErrorKind
+import pt.sightings.core.data.model.Badge
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.LatLng
 import pt.sightings.core.data.model.NetworkStatus
@@ -79,6 +80,28 @@ class ProfileViewModelTest {
         assertEquals(true, state.user?.isFollowing)
         assertEquals(1, state.user?.followersCount)
         assertEquals(ErrorKind.NETWORK, state.error)
+    }
+
+    @Test
+    fun `profile shows only earned badges, and still loads when badges fail`() = runTest(dispatcher) {
+        val badges = listOf(
+            Badge("BIRDER", "Birder", "Publish 5 bird sightings", 5, 6, earned = true),
+            Badge("CRITIC", "Critic", "Rate 10 sightings", 10, 3, earned = false),
+        )
+        val withBadges = ProfileViewModel(2, FakeUsers(), FakeSightings(), FakeAuth(Session("t", 1, "ana")), online) {
+            Result.success(badges)
+        }
+        advanceUntilIdle()
+        assertEquals(listOf("BIRDER"), withBadges.uiState.value.earnedBadges.map { it.id })
+
+        val statsDown = ProfileViewModel(2, FakeUsers(), FakeSightings(), FakeAuth(Session("t", 1, "ana")), online) {
+            Result.failure(AppException(ErrorKind.SERVER))
+        }
+        advanceUntilIdle()
+        val state = statsDown.uiState.value
+        assertEquals("rui", state.user?.username)
+        assertTrue(state.earnedBadges.isEmpty())
+        assertNull(state.error)
     }
 
     @Test

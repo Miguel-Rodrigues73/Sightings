@@ -112,6 +112,9 @@ interface EngagementApi {
     @PUT("api/engagement/sightings/{id}/rating")
     suspend fun rate(@Path("id") sightingId: Long, @Body body: RatingRequest): EngagementDto
 
+    @DELETE("api/engagement/sightings/{id}/rating")
+    suspend fun removeRating(@Path("id") sightingId: Long): EngagementDto
+
     @PUT("api/engagement/sightings/{id}/like")
     suspend fun like(@Path("id") sightingId: Long): EngagementDto
 
@@ -177,4 +180,8 @@ interface NotificationsApi {
 interface StatsApi {
     @GET("api/stats/me")
     suspend fun myStats(): StatsDto
+
+    /** Anyone's badges (public): shown on profiles. */
+    @GET("api/stats/users/{userId}/badges")
+    suspend fun userBadges(@Path("userId") userId: Long): BadgesDto
 }

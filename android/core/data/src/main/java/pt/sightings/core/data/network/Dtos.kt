@@ -211,6 +211,19 @@ data class TopSightingDto(
 data class GivenDto(val likes: Int, val ratings: Int, val comments: Int)
 
 @Serializable
+data class BadgeDto(
+    val id: String,
+    val title: String,
+    val description: String,
+    val target: Int,
+    val current: Int? = null,
+    val earned: Boolean = false,
+)
+
+@Serializable
+data class BadgesDto(val badges: List<BadgeDto> = emptyList(), val partial: Boolean = false)
+
+@Serializable
 data class StatsDto(
     val totals: StatsTotalsDto? = null,
     @SerialName("per_category") val perCategory: List<CategoryCountDto> = emptyList(),
@@ -220,4 +233,5 @@ data class StatsDto(
     val given: GivenDto? = null,
     val unavailable: List<String> = emptyList(),
     @SerialName("generated_at") val generatedAt: String,
+    val badges: List<BadgeDto> = emptyList(),
 )
