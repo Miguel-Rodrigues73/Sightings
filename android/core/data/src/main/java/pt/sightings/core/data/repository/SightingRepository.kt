@@ -3,6 +3,7 @@ package pt.sightings.core.data.repository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import pt.sightings.core.data.error.ErrorKind
@@ -10,13 +11,15 @@ import pt.sightings.core.data.error.apiCall
 import pt.sightings.core.data.error.errorKind
 import pt.sightings.core.data.local.SightingDao
 import pt.sightings.core.data.model.Category
+import pt.sightings.core.data.model.LatLng
 import pt.sightings.core.data.model.Sighting
 import pt.sightings.core.data.model.SortOrder
 import pt.sightings.core.data.network.SightingsApi
 
 interface SightingRepository {
     /** Cached sightings filtered and sorted locally; emits again whenever the cache changes. */
-    fun observeExplore(query: String, category: Category?, sort: SortOrder): Flow<List<Sighting>>
+    /** [near] = your position; needed for [SortOrder.NEARBY] (empty list without it). */
+    fun observeExplore(query: String, category: Category?, sort: SortOrder, near: LatLng? = null): Flow<List<Sighting>>
 
     /** Last downloaded "For you" feed (or the popular feed, for visitors), in server order. */
     fun observeForYou(): Flow<List<Sighting>>
@@ -30,7 +33,7 @@ interface SightingRepository {
     suspend fun refreshByAuthor(authorId: Long): Result<Unit>
 
     /** Downloads matching sightings into the cache. Failure leaves the cache untouched. */
-    suspend fun refreshExplore(query: String, category: Category?, sort: SortOrder): Result<Unit>
+    suspend fun refreshExplore(query: String, category: Category?, sort: SortOrder, near: LatLng? = null): Result<Unit>
 
     /** Downloads the feed. Success value: true if personalised, false if popular fallback. */
     suspend fun refreshForYou(): Result<Boolean>
@@ -58,9 +61,21 @@ class OfflineFirstSightingRepository(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : SightingRepository {
 
-    override fun observeExplore(query: String, category: Category?, sort: SortOrder): Flow<List<Sighting>> =
-        dao.observeExplore(query.trim(), category?.name, sort.apiValue, LOCAL_LIMIT)
-            .map { rows -> rows.map { it.toDomain() } }
+    override fun observeExplore(query: String, category: Category?, sort: SortOrder, near: LatLng?): Flow<List<Sighting>> {
+        val rows = when {
+            sort != SortOrder.NEARBY -> dao.observeExplore(query.trim(), category?.name, sort.apiValue, LOCAL_LIMIT)
+            near == null -> flowOf(emptyList())
+            else -> dao.observeNearby(
+                query.trim(),
+                category?.name,
+                near.latitude,
+                near.longitude,
+                Math.cos(Math.toRadians(near.latitude)),
+                LOCAL_LIMIT,
+            )
+        }
+        return rows.map { list -> list.map { it.toDomain() } }
+    }
 
     override fun observeForYou(): Flow<List<Sighting>> =
         dao.observeForYou().map { rows -> rows.map { it.toDomain() } }
@@ -78,13 +93,15 @@ class OfflineFirstSightingRepository(
         }
     }
 
-    override suspend fun refreshExplore(query: String, category: Category?, sort: SortOrder): Result<Unit> =
+    override suspend fun refreshExplore(query: String, category: Category?, sort: SortOrder, near: LatLng?): Result<Unit> =
         withContext(ioDispatcher) {
             apiCall {
                 val page = api.list(
                     query = query.trim().ifBlank { null },
                     category = category?.name,
                     sort = sort.apiValue,
+                    lat = near?.latitude,
+                    lng = near?.longitude,
                     size = PAGE_SIZE,
                 )
                 dao.upsertAll(page.items.map { it.toEntity(baseUrl) })

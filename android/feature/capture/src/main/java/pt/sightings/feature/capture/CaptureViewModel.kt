@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import pt.sightings.core.data.location.LocationReader
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.NetworkStatus
 import pt.sightings.core.data.model.PendingUpload
@@ -178,6 +179,21 @@ class CaptureViewModel(
     fun onCategorySelected(category: Category) = _uiState.update { it.copy(category = category) }
 
     fun onMessageShown() = _uiState.update { it.copy(message = null) }
+
+    /** Throws away the photo and everything typed: back to the start of Post. */
+    fun discardDraft() {
+        frozenAtShutter = null
+        _uiState.update {
+            CaptureUiState(
+                availability = it.availability,
+                liveReadings = it.liveReadings,
+                liveLocation = it.liveLocation,
+                locationStatus = it.locationStatus,
+                pending = it.pending,
+                isOnline = it.isOnline,
+            )
+        }
+    }
 
     fun publish() {
         val state = _uiState.value

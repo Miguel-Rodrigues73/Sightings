@@ -24,6 +24,7 @@ import org.junit.Test
 import pt.sightings.core.data.error.AppException
 import pt.sightings.core.data.error.ErrorKind
 import pt.sightings.core.data.model.Category
+import pt.sightings.core.data.model.LatLng
 import pt.sightings.core.data.model.NetworkStatus
 import pt.sightings.core.data.model.Session
 import pt.sightings.core.data.model.Sighting
@@ -102,6 +103,43 @@ class FeedViewModelTest {
         assertTrue(viewModel.uiState.value.isPersonalized)
         assertEquals(2, repository.forYouRefreshes)
     }
+
+    @Test
+    fun `nearby uses one location fix and keeps the old order without one`() = runTest(dispatcher) {
+        val repository = FakeSightingRepository(listOf(sighting(1, Category.BIRD)))
+        var fix: LatLng? = null
+        val viewModel = FeedViewModel(repository, MutableStateFlow(null), online, locate = { fix })
+        startCollecting(viewModel)
+        viewModel.onTabSelected(FeedTab.EXPLORE)
+
+        // No location (GPS off): stay on the previous sort and say why.
+        viewModel.onSortSelected(SortOrder.NEARBY)
+        advanceUntilIdle()
+        assertEquals(SortOrder.RECENT, viewModel.uiState.value.filters.sort)
+        assertTrue(viewModel.uiState.value.locationUnavailable)
+
+        // With a fix: sort by it, and the server gets the position too.
+        fix = LatLng(41.15, -8.61)
+        viewModel.onSortSelected(SortOrder.NEARBY)
+        advanceUntilIdle()
+        val state = viewModel.uiState.value
+        assertEquals(SortOrder.NEARBY, state.filters.sort)
+        assertEquals(fix, state.filters.near)
+        assertFalse(state.locationUnavailable)
+        assertEquals(fix, repository.lastExploreNear)
+
+        // Back to another sort: the position is dropped.
+        viewModel.onSortSelected(SortOrder.POPULAR)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.filters.near)
+    }
+
+    @Test
+    fun `distance between Porto and Lisbon is about 274 km`() {
+        val porto = LatLng(41.1496, -8.6109)
+        val km = porto.distanceTo(38.7223, -9.1393) / 1_000
+        assertTrue("was $km", km in 270.0..280.0)
+    }
 }
 
 private class FakeSightingRepository(initial: List<Sighting>) : SightingRepository {
@@ -110,16 +148,18 @@ private class FakeSightingRepository(initial: List<Sighting>) : SightingReposito
     var personalized = false
     var forYouRefreshes = 0
     var lastExploreCategory: Category? = null
+    var lastExploreNear: LatLng? = null
 
-    override fun observeExplore(query: String, category: Category?, sort: SortOrder): Flow<List<Sighting>> =
+    override fun observeExplore(query: String, category: Category?, sort: SortOrder, near: LatLng?): Flow<List<Sighting>> =
         cache.map { list -> list.filter { category == null || it.category == category } }
 
     override fun observeForYou(): Flow<List<Sighting>> = cache
 
     override fun observeSighting(id: Long): Flow<Sighting?> = cache.map { list -> list.find { it.id == id } }
 
-    override suspend fun refreshExplore(query: String, category: Category?, sort: SortOrder): Result<Unit> {
+    override suspend fun refreshExplore(query: String, category: Category?, sort: SortOrder, near: LatLng?): Result<Unit> {
         lastExploreCategory = category
+        lastExploreNear = near
         return failWith?.let { Result.failure(it) } ?: Result.success(Unit)
     }
 

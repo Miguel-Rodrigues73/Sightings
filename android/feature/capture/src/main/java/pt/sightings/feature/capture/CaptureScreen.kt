@@ -29,8 +29,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -157,6 +159,7 @@ fun CaptureRoute(viewModel: CaptureViewModel, modifier: Modifier = Modifier) {
         },
         onRetryUpload = viewModel::retryUpload,
         onDiscardUpload = viewModel::discardUpload,
+        onDiscardDraft = viewModel::discardDraft,
         onMessageShown = viewModel::onMessageShown,
         modifier = modifier,
     )
@@ -176,11 +179,41 @@ fun CaptureScreen(
     onPublish: () -> Unit,
     onRetryUpload: (Long) -> Unit,
     onDiscardUpload: (Long) -> Unit,
+    onDiscardDraft: () -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.capture_discard_title)) },
+            text = { Text(stringResource(R.string.capture_discard_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDiscard = false
+                    onDiscardDraft()
+                }) { Text(stringResource(R.string.capture_discard)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.capture_keep_editing)) }
+            },
+        )
+    }
     Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(stringResource(R.string.capture_title)) }, windowInsets = WindowInsets(0, 0, 0, 0))
+        TopAppBar(
+            title = { Text(stringResource(R.string.capture_title)) },
+            actions = {
+                // Once a photo is chosen, this is the way out (leaving the tab keeps the draft).
+                if (state.photoUri != null && !state.isPublishing) {
+                    TextButton(onClick = { confirmDiscard = true }) {
+                        Icon(Icons.Default.Close, contentDescription = null)
+                        Text(stringResource(R.string.capture_discard), modifier = Modifier.padding(start = 4.dp))
+                    }
+                }
+            },
+            windowInsets = WindowInsets(0, 0, 0, 0),
+        )
         if (!state.isOnline) OfflineBanner(message = stringResource(R.string.capture_offline_banner))
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),

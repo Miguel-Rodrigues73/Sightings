@@ -157,3 +157,16 @@ Decisions, problems and fixes during development. Source material for the report
   fallback). Photos appear on profiles, people lists, conversations, chat, comments and the
   sighting page. A version number in the URL changes when you change your photo, so caches
   reload it.
+
+### Step 9a — Nearby sort
+- New sort **Nearby** in Explore: closest sightings first, with "1.2 km away" on each card.
+  Location is asked for the moment you tap it (approximate location is enough), and the app
+  takes a single GPS fix, no tracking. No location (denied, GPS off, timeout) → the previous
+  order stays and a short message says why.
+- Server: `sort=nearby&lat=&lng=` orders by squared equirectangular distance (plain SQL, no
+  PostGIS: at city or country scale it gives the same order as the true distance). Imported
+  photos have no location and are left out.
+- Offline: the Room cache uses the same formula (`observeNearby`), so Nearby also works with no
+  connection. The card label uses the exact great-circle (haversine) distance.
+- The one-shot location reader moved from `:feature:capture` to `:core:data` (`location/`), shared
+  by capture and the feed through `AppContainer`.

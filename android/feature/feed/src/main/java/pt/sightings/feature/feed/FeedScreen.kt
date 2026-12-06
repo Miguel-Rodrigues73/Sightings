@@ -1,5 +1,9 @@
 package pt.sightings.feature.feed
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -19,7 +24,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -40,9 +47,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.SortOrder
@@ -64,12 +73,32 @@ fun FeedRoute(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // Nearby needs your location: asked here, the moment you tap it (approximate is enough).
+    val context = LocalContext.current
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { results ->
+        if (results.values.any { it }) viewModel.onSortSelected(SortOrder.NEARBY) else viewModel.onLocationDenied()
+    }
+    val onSortSelected: (SortOrder) -> Unit = { sort ->
+        val granted = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            .any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+        if (sort == SortOrder.NEARBY && !granted) {
+            locationPermission.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            )
+        } else {
+            viewModel.onSortSelected(sort)
+        }
+    }
+
     FeedScreen(
         state = state,
         onTabSelected = viewModel::onTabSelected,
         onQueryChange = viewModel::onQueryChange,
         onCategorySelected = viewModel::onCategorySelected,
-        onSortSelected = viewModel::onSortSelected,
+        onSortSelected = onSortSelected,
         onRefresh = viewModel::refresh,
         onSightingClick = onSightingClick,
         onFindPeople = onFindPeople,
@@ -157,7 +186,14 @@ fun FeedScreen(
                 // The filters scroll away with the list, so they never block it (landscape).
                 if (state.tab == FeedTab.EXPLORE) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        ExploreFilters(state.filters, onQueryChange, onCategorySelected, onSortSelected)
+                        ExploreFilters(
+                            filters = state.filters,
+                            isLocating = state.isLocating,
+                            locationUnavailable = state.locationUnavailable,
+                            onQueryChange = onQueryChange,
+                            onCategorySelected = onCategorySelected,
+                            onSortSelected = onSortSelected,
+                        )
                     }
                 }
                 if (state.tab == FeedTab.FOR_YOU && !state.isPersonalized) {
@@ -185,7 +221,15 @@ fun FeedScreen(
                 // instead of following the post you were looking at.
                 items(state.items.size) { index ->
                     val sighting = state.items[index]
-                    SightingCard(sighting, onClick = { onSightingClick(sighting.id) })
+                    // Distance labels only while sorting by distance (the position is fresh then).
+                    val here = state.filters.near.takeIf { state.filters.sort == SortOrder.NEARBY }
+                    val lat = sighting.latitude
+                    val lng = sighting.longitude
+                    SightingCard(
+                        sighting,
+                        onClick = { onSightingClick(sighting.id) },
+                        distanceMeters = if (here != null && lat != null && lng != null) here.distanceTo(lat, lng) else null,
+                    )
                 }
             }
         }
@@ -195,6 +239,8 @@ fun FeedScreen(
 @Composable
 private fun ExploreFilters(
     filters: FeedFilters,
+    isLocating: Boolean,
+    locationUnavailable: Boolean,
     onQueryChange: (String) -> Unit,
     onCategorySelected: (Category?) -> Unit,
     onSortSelected: (SortOrder) -> Unit,
@@ -239,17 +285,32 @@ private fun ExploreFilters(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(SortOrder.entries) { order ->
+                val locating = order == SortOrder.NEARBY && isLocating
                 FilterChip(
                     selected = filters.sort == order,
                     onClick = { onSortSelected(order) },
                     label = { Text(stringResource(order.labelRes())) },
-                    leadingIcon = if (filters.sort == order) {
-                        { Icon(Icons.Default.Check, contentDescription = null) }
-                    } else {
-                        null
+                    leadingIcon = when {
+                        locating -> {
+                            { CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp) }
+                        }
+                        filters.sort == order -> {
+                            { Icon(Icons.Default.Check, contentDescription = null) }
+                        }
+                        order == SortOrder.NEARBY -> {
+                            { Icon(Icons.Default.Place, contentDescription = null) }
+                        }
+                        else -> null
                     },
                 )
             }
+        }
+        if (locationUnavailable) {
+            Text(
+                stringResource(R.string.nearby_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }

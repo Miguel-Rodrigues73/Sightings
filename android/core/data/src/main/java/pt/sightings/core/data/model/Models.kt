@@ -18,6 +18,22 @@ enum class SortOrder(val apiValue: String) {
     RATING("rating"),
     VIEWS("views"),
     INTERACTIONS("interactions"),
+    /** Closest to you first; only sightings with a location. Needs your position. */
+    NEARBY("nearby"),
+}
+
+/** A position on Earth (your location for the nearby sort). */
+data class LatLng(val latitude: Double, val longitude: Double) {
+    /** Great-circle distance in metres (haversine), for the "1.2 km away" labels. */
+    fun distanceTo(latitude: Double, longitude: Double): Double {
+        val earthRadius = 6_371_000.0
+        val dLat = Math.toRadians(latitude - this.latitude)
+        val dLng = Math.toRadians(longitude - this.longitude)
+        val a = Math.sin(dLat / 2).let { it * it } +
+            Math.cos(Math.toRadians(this.latitude)) * Math.cos(Math.toRadians(latitude)) *
+            Math.sin(dLng / 2).let { it * it }
+        return 2 * earthRadius * Math.asin(Math.sqrt(a.coerceIn(0.0, 1.0)))
+    }
 }
 
 data class Sighting(

@@ -31,6 +31,7 @@ kotlin {
 dependencies {
     implementation(project(":core:ui")) // also brings :core:data and Compose
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.activity.compose) // location permission for the nearby sort
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.androidx.compose.ui.tooling)

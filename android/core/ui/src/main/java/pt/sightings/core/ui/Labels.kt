@@ -25,6 +25,7 @@ fun SortOrder.labelRes(): Int = when (this) {
     SortOrder.RATING -> R.string.sort_rating
     SortOrder.VIEWS -> R.string.sort_views
     SortOrder.INTERACTIONS -> R.string.sort_interactions
+    SortOrder.NEARBY -> R.string.sort_nearby
 }
 
 @StringRes

@@ -46,6 +46,8 @@ ksp {
 
 dependencies {
     api(libs.kotlinx.coroutines.android)
+    implementation(libs.play.services.location) // one-shot location (capture, nearby sort)
+    implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.androidx.core.ktx)
 
     api(libs.androidx.room.runtime) // api: SightingsDatabase (a RoomDatabase) is used by :app

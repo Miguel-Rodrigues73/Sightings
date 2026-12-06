@@ -15,6 +15,7 @@ class SortOrder(str, Enum):
     RATING = "rating"
     VIEWS = "views"
     INTERACTIONS = "interactions"
+    NEARBY = "nearby"  # needs lat & lng; only sightings with a location
 
 
 class CategoryOut(BaseModel):

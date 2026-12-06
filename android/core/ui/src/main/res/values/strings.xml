@@ -15,6 +15,9 @@
     <string name="sort_rating">Best rated</string>
     <string name="sort_views">Most viewed</string>
     <string name="sort_interactions">Most interactions</string>
+    <string name="sort_nearby">Nearby</string>
+    <string name="distance_m">%1$d m away</string>
+    <string name="distance_km">%1$s km away</string>
 
     <!-- Errors -->
     <string name="error_network">Couldn\'t reach the server. Showing saved data.</string>

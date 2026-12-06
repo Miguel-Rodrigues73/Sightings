@@ -21,8 +21,9 @@ docs/       specification (base for the report)
 | 5. Favourite lists, delete own sightings, full-photo framing | ✅ done, tested on device |
 | 6. Messages, send a sighting to someone, notifications (inbox, badges, system notifications) | ✅ done, tested on device |
 | 7. Stats dashboard (stats-service + My statistics screen), demo script | ✅ done, tested on device |
-| 8. Landscape layout (side rail, scrolling filters, 2-column feed), profile photos | written, to test |
-| 9. Real demo photos, full reset, report, video | next |
+| 8. Landscape layout (side rail, scrolling filters, 2-column feed), profile photos | ✅ done, tested on device |
+| 9. Extras: Nearby sort (GPS) ✍ written, to test · sound recordings · badges | in progress |
+| 10. Real demo photos, full reset, report, video | next |
 
 Demo walkthrough, including stopping services to show graceful degradation: [docs/DEMO.md](docs/DEMO.md).
 

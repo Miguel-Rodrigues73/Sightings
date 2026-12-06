@@ -51,7 +51,7 @@ as imported.
 | Share contents with other users | messages-service (message with `sighting_id`) + Android share sheet |
 | Publish from local data or live data | gallery import (`source=IMPORTED`) or live capture (`source=LIVE`) |
 | Contents characterised by type and metrics | category, source, sensor metadata, counters |
-| Sortable by date, rating, interactions, views | `sort=recent|rating|interactions|views|popular` |
+| Sortable by date, rating, interactions, views, distance | `sort=recent|rating|interactions|views|popular|nearby` |
 | Live recording uses device hardware | camera, Fused Location (GPS), rotation vector (compass), light, pressure |
 | History + statistics dashboard | stats-service aggregates; feature:dashboard |
 | Social tools: follow, likes, ratings, messaging | users, engagement, messages services |
@@ -140,7 +140,7 @@ endpoint, so sorting never needs a cross-service join.
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/categories` | category list |
-| GET | `/api/sightings?q=&category=&author_id=&sort=&page=&size=` | search / browse |
+| GET | `/api/sightings?q=&category=&author_id=&sort=&lat=&lng=&page=&size=` | search / browse; `sort=nearby` needs `lat`, `lng` (closest first, only sightings with a location) |
 | POST | `/api/sightings` 🔒 | multipart: `photo` file + form fields → created sighting |
 | GET | `/api/sightings/{id}` | details |
 | DELETE | `/api/sightings/{id}` 🔒 | author only |

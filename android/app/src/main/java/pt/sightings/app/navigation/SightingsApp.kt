@@ -56,7 +56,6 @@ import pt.sightings.feature.auth.LoginRoute
 import pt.sightings.feature.capture.CaptureRoute
 import pt.sightings.feature.capture.CaptureViewModel
 import pt.sightings.feature.capture.FieldSensors
-import pt.sightings.feature.capture.LocationReader
 import pt.sightings.feature.auth.LoginViewModel
 import pt.sightings.feature.auth.RegisterRoute
 import pt.sightings.feature.auth.RegisterViewModel
@@ -240,6 +239,7 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                                 repository = container.sightingRepository,
                                 session = container.authRepository.session,
                                 networkStatus = container.connectivity.status,
+                                locate = { container.currentLatLng() },
                             ),
                         ),
                         onSightingClick = openSighting,
@@ -268,13 +268,12 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                 composable<CaptureDestination> {
                     val appContext = LocalContext.current.applicationContext
                     val sensors = remember { FieldSensors(appContext) }
-                    val locationReader = remember { LocationReader(appContext) }
                     CaptureRoute(
                         viewModel = viewModel(
                             factory = CaptureViewModel.factory(
                                 uploads = container.uploadRepository,
                                 sensors = sensors,
-                                locationReader = locationReader,
+                                locationReader = container.locationReader,
                                 networkStatus = container.connectivity.status,
                             ),
                         ),

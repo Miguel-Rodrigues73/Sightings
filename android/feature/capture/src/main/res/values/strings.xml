@@ -23,6 +23,10 @@
     <string name="capture_sources_hint">Photos taken here are tagged \"Live\" and keep the field data above. Gallery photos are tagged \"Imported\" and have no field data.</string>
     <string name="capture_preview">Photo preview</string>
     <string name="capture_retake">Retake</string>
+    <string name="capture_discard">Discard</string>
+    <string name="capture_discard_title">Discard this sighting?</string>
+    <string name="capture_discard_text">The photo, its field data and everything you typed will be cleared.</string>
+    <string name="capture_keep_editing">Keep editing</string>
     <string name="capture_other_photo">Other photo</string>
     <string name="capture_no_camera">No camera app found on this device.</string>
 

@@ -72,6 +72,33 @@ abstract class SightingDao {
     )
     abstract fun observeExplore(query: String, category: String?, sort: String, limit: Int): Flow<List<SightingEntity>>
 
+    /**
+     * Closest first, same rule as the server's sort=nearby: squared equirectangular distance,
+     * with [lngScale] = cos(your latitude). Sightings without a location are left out.
+     */
+    @Query(
+        """
+        SELECT * FROM sightings
+        WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+          AND (:category IS NULL OR category = :category)
+          AND (:query = '' OR title LIKE '%' || :query || '%'
+               OR description LIKE '%' || :query || '%'
+               OR authorUsername LIKE '%' || :query || '%')
+        ORDER BY (latitude - :lat) * (latitude - :lat)
+               + ((longitude - :lng) * :lngScale) * ((longitude - :lng) * :lngScale) ASC,
+          createdAt DESC
+        LIMIT :limit
+        """,
+    )
+    abstract fun observeNearby(
+        query: String,
+        category: String?,
+        lat: Double,
+        lng: Double,
+        lngScale: Double,
+        limit: Int,
+    ): Flow<List<SightingEntity>>
+
     @Query(
         """
         SELECT s.* FROM for_you_feed f

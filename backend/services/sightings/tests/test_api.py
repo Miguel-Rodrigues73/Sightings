@@ -84,3 +84,17 @@ def test_publish_browse_sort_feed_and_counters():
         assert client.delete(f"/sightings/{oak['id']}", headers=ANA).status_code == 403
         assert client.delete(f"/sightings/{oak['id']}", headers=RUI).status_code == 204
         assert client.get(f"/sightings/{oak['id']}").status_code == 404
+
+
+def test_nearby_sort():
+    with TestClient(app) as client:
+        here = (41.1496, -8.6109)  # Porto
+        post_sighting(client, ANA, "Far: Lisbon gull", latitude=38.7223, longitude=-9.1393)
+        post_sighting(client, ANA, "Near: Serralves owl", latitude=41.1597, longitude=-8.6596)
+        post_sighting(client, ANA, "Nearest: Clerigos pigeon", latitude=41.1456, longitude=-8.6145)
+        post_sighting(client, ANA, "No location: imported fern")
+
+        assert client.get("/sightings", params={"sort": "nearby"}).status_code == 422
+        page = client.get("/sightings", params={"sort": "nearby", "lat": here[0], "lng": here[1]}).json()
+        titles = [s["title"] for s in page["items"] if s["title"].split(":")[0] in ("Far", "Near", "Nearest", "No location")]
+        assert titles == ["Nearest: Clerigos pigeon", "Near: Serralves owl", "Far: Lisbon gull"]

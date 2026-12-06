@@ -1,3 +1,4 @@
+import math
 from datetime import datetime
 
 from fastapi import BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status
@@ -57,6 +58,15 @@ ORDERING = {
 }
 
 
+def nearest_first(lat: float, lng: float) -> list:
+    """Closest first. Squared equirectangular distance: plain arithmetic (no PostGIS needed) and,
+    at the scale of a city or a country, the same order as the true great-circle distance."""
+    k = math.cos(math.radians(lat))  # a degree of longitude shrinks away from the equator
+    dy = col(Sighting.latitude) - lat
+    dx = (col(Sighting.longitude) - lng) * k
+    return [(dy * dy + dx * dx).asc(), col(Sighting.created_at).desc()]
+
+
 def popularity_of(s: Sighting) -> int:
     return s.view_count + 3 * s.comment_count + 2 * s.like_count + 2 * s.rating_sum
 
@@ -114,11 +124,17 @@ def list_sightings(
     category: str | None = Query(default=None),
     author_id: int | None = Query(default=None),
     sort: SortOrder = Query(default=SortOrder.RECENT),
+    lat: float | None = Query(default=None, ge=-90, le=90, description="Your position, for sort=nearby"),
+    lng: float | None = Query(default=None, ge=-180, le=180),
     page: int = Query(default=0, ge=0),
     size: int = Query(default=20, ge=1, le=MAX_PAGE_SIZE),
     session: Session = Depends(get_session),
 ) -> SightingPage:
     statement = select(Sighting)
+    if sort == SortOrder.NEARBY:
+        if lat is None or lng is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "sort=nearby needs lat and lng")
+        statement = statement.where(col(Sighting.latitude).is_not(None), col(Sighting.longitude).is_not(None))
     if q:
         pattern = f"%{q}%"
         statement = statement.where(
@@ -132,7 +148,8 @@ def list_sightings(
         statement = statement.where(Sighting.category == category)
     if author_id is not None:
         statement = statement.where(Sighting.author_id == author_id)
-    statement = statement.order_by(*ORDERING[sort]).offset(page * size).limit(size + 1)
+    ordering = nearest_first(lat, lng) if sort == SortOrder.NEARBY else ORDERING[sort]
+    statement = statement.order_by(*ordering).offset(page * size).limit(size + 1)
     items, has_more = _page(list(session.exec(statement)), page, size)
     return SightingPage(items=items, page=page, has_more=has_more)
 

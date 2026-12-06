@@ -35,10 +35,17 @@ import pt.sightings.core.ui.R
 import pt.sightings.core.ui.labelRes
 import pt.sightings.core.ui.theme.SightingsTheme
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** One sighting in a list. Lists always load the thumbnail, never the full photo. */
 @Composable
-fun SightingCard(sighting: Sighting, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SightingCard(
+    sighting: Sighting,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Shown on the photo when sorting by distance. */
+    distanceMeters: Double? = null,
+) {
     Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Box {
             AsyncImage(
@@ -68,6 +75,20 @@ fun SightingCard(sighting: Sighting, onClick: () -> Unit, modifier: Modifier = M
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
+            if (distanceMeters != null) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                ) {
+                    Text(
+                        distanceLabel(distanceMeters),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
         }
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -91,6 +112,14 @@ fun SightingCard(sighting: Sighting, onClick: () -> Unit, modifier: Modifier = M
             MetricsRow(sighting)
         }
     }
+}
+
+/** "350 m away", "1.2 km away", "48 km away". */
+@Composable
+private fun distanceLabel(meters: Double): String = when {
+    meters < 1_000 -> stringResource(R.string.distance_m, (meters / 10).roundToInt() * 10)
+    meters < 10_000 -> stringResource(R.string.distance_km, String.format(Locale.getDefault(), "%.1f", meters / 1_000))
+    else -> stringResource(R.string.distance_km, (meters / 1_000).roundToInt().toString())
 }
 
 @Composable

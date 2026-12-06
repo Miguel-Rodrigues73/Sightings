@@ -6,6 +6,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import pt.sightings.core.data.connectivity.ConnectivityObserver
 import pt.sightings.core.data.inbox.InboxSync
+import pt.sightings.core.data.location.LocationReader
+import pt.sightings.core.data.model.LatLng
 import pt.sightings.core.data.local.SightingsDatabase
 import pt.sightings.core.data.network.NetworkModule
 import pt.sightings.core.data.repository.AuthRepository
@@ -76,6 +78,11 @@ class AppContainer(context: Context) {
 
     val statsRepository: StatsRepository =
         DefaultStatsRepository(context, network.statsApi, authRepository.session, network.baseUrl)
+
+    /** One-shot GPS fix: live captures and the feed's nearby sort. */
+    val locationReader = LocationReader(context)
+
+    suspend fun currentLatLng(): LatLng? = locationReader.current()?.let { LatLng(it.latitude, it.longitude) }
 
     /** Unread badges + system notifications for new activity. */
     val inboxSync = InboxSync(context, messagesRepository, notificationsRepository, authRepository.session)

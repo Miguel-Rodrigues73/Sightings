@@ -1,21 +1,14 @@
 package pt.sightings.feature.capture
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.location.Location
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
-import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 data class SensorReadings(
@@ -89,35 +82,5 @@ class FieldSensors(context: Context) : SensorEventListener {
     private fun angleDifference(a: Double, b: Double): Double {
         val diff = abs(a - b) % 360.0
         return if (diff > 180.0) 360.0 - diff else diff
-    }
-}
-
-/**
- * One-shot location (not continuous tracking: we only need where the photo was taken), via
- * Google Play services' fused provider. Returns null when unavailable; callers degrade.
- */
-class LocationReader(context: Context) {
-
-    private val client = LocationServices.getFusedLocationProviderClient(context)
-
-    @SuppressLint("MissingPermission") // the screen only calls this after the permission is granted
-    suspend fun current(): Location? = try {
-        val cancellation = CancellationTokenSource()
-        try {
-            withTimeoutOrNull(LOCATION_TIMEOUT_MS) {
-                client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cancellation.token).await()
-            } ?: client.lastLocation.await()
-        } finally {
-            cancellation.cancel() // stop the GPS request if we timed out or the screen closed
-        }
-    } catch (e: SecurityException) {
-        null
-    } catch (e: Exception) {
-        if (e is kotlinx.coroutines.CancellationException) throw e
-        null
-    }
-
-    private companion object {
-        const val LOCATION_TIMEOUT_MS = 10_000L
     }
 }

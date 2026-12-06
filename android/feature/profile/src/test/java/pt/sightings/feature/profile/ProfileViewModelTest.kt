@@ -22,6 +22,7 @@ import org.junit.Test
 import pt.sightings.core.data.error.AppException
 import pt.sightings.core.data.error.ErrorKind
 import pt.sightings.core.data.model.Category
+import pt.sightings.core.data.model.LatLng
 import pt.sightings.core.data.model.NetworkStatus
 import pt.sightings.core.data.model.Session
 import pt.sightings.core.data.model.Sighting
@@ -125,12 +126,12 @@ private class FakeUsers : UserRepository {
 
 private class FakeSightings : SightingRepository {
     private val cache = MutableStateFlow(emptyList<Sighting>())
-    override fun observeExplore(query: String, category: Category?, sort: SortOrder): Flow<List<Sighting>> = cache
+    override fun observeExplore(query: String, category: Category?, sort: SortOrder, near: LatLng?): Flow<List<Sighting>> = cache
     override fun observeForYou(): Flow<List<Sighting>> = cache
     override fun observeSighting(id: Long): Flow<Sighting?> = cache.map { null }
     override fun observeByAuthor(authorId: Long): Flow<List<Sighting>> = cache
     override suspend fun refreshByAuthor(authorId: Long) = Result.success(Unit)
-    override suspend fun refreshExplore(query: String, category: Category?, sort: SortOrder) = Result.success(Unit)
+    override suspend fun refreshExplore(query: String, category: Category?, sort: SortOrder, near: LatLng?) = Result.success(Unit)
     override suspend fun refreshForYou() = Result.success(false)
     override suspend fun refreshSighting(id: Long) = Result.success(Unit)
     override suspend fun registerView(id: Long) = Unit

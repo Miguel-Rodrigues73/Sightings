@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import pt.sightings.core.data.error.ErrorKind
 import pt.sightings.core.data.error.errorKind
 import pt.sightings.core.data.model.Category
+import pt.sightings.core.data.model.LatLng
 import pt.sightings.core.data.model.NetworkStatus
 import pt.sightings.core.data.model.Session
 import pt.sightings.core.data.model.Sighting
@@ -36,6 +37,8 @@ data class FeedFilters(
     val query: String = "",
     val category: Category? = null,
     val sort: SortOrder = SortOrder.RECENT,
+    /** Your position when sorting by [SortOrder.NEARBY]. */
+    val near: LatLng? = null,
 )
 
 data class FeedUiState(
@@ -50,6 +53,10 @@ data class FeedUiState(
     val error: ErrorKind? = null,
     /** Increases every time the user changes search/category/sort: the list jumps to the top. */
     val scrollToTopSignal: Int = 0,
+    /** Getting a GPS fix for the nearby sort. */
+    val isLocating: Boolean = false,
+    /** Nearby was tapped but there is no location (permission denied, GPS off, timeout). */
+    val locationUnavailable: Boolean = false,
 )
 
 /**
@@ -61,7 +68,12 @@ class FeedViewModel(
     private val repository: SightingRepository,
     session: Flow<Session?>,
     networkStatus: Flow<NetworkStatus>,
+    /** One GPS fix, or null. Only called after the screen got the location permission. */
+    private val locate: suspend () -> LatLng? = { null },
 ) : ViewModel() {
+
+    private data class LocationStatus(val isLocating: Boolean = false, val unavailable: Boolean = false)
+    private val location = MutableStateFlow(LocationStatus())
 
     private val tab = MutableStateFlow(FeedTab.FOR_YOU)
     private val filters = MutableStateFlow(FeedFilters())
@@ -78,6 +90,7 @@ class FeedViewModel(
                     currentFilters.query,
                     currentFilters.category,
                     currentFilters.sort,
+                    currentFilters.near,
                 )
             }
         }
@@ -91,9 +104,10 @@ class FeedViewModel(
         val errors: Map<FeedTab, ErrorKind>,
         val personalized: Boolean,
         val scrollToTop: Int,
+        val location: LocationStatus,
     )
 
-    private val status = combine(refreshing, errors, personalized, scrollToTop, ::Status)
+    private val status = combine(refreshing, errors, personalized, scrollToTop, location, ::Status)
 
     val uiState: StateFlow<FeedUiState> =
         combine(tab, filters, items, environment, status) { currentTab, currentFilters, list, env, st ->
@@ -107,6 +121,8 @@ class FeedViewModel(
                 isRefreshing = currentTab in st.refreshing,
                 error = st.errors[currentTab],
                 scrollToTopSignal = st.scrollToTop,
+                isLocating = st.location.isLocating,
+                locationUnavailable = st.location.unavailable,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FeedUiState())
 
@@ -133,7 +149,29 @@ class FeedViewModel(
 
     fun onCategorySelected(category: Category?) = changeFilters { it.copy(category = category) }
 
-    fun onSortSelected(sort: SortOrder) = changeFilters { it.copy(sort = sort) }
+    fun onSortSelected(sort: SortOrder) {
+        if (sort != SortOrder.NEARBY) {
+            location.value = LocationStatus()
+            changeFilters { it.copy(sort = sort, near = null) }
+            return
+        }
+        if (location.value.isLocating) return
+        location.value = LocationStatus(isLocating = true)
+        viewModelScope.launch {
+            val here = locate()
+            if (here == null) {
+                location.value = LocationStatus(unavailable = true) // keep the previous order
+            } else {
+                location.value = LocationStatus()
+                changeFilters { it.copy(sort = SortOrder.NEARBY, near = here) }
+            }
+        }
+    }
+
+    /** The user said no to the location permission: say why Nearby can't work. */
+    fun onLocationDenied() {
+        location.value = LocationStatus(unavailable = true)
+    }
 
     private fun changeFilters(change: (FeedFilters) -> FeedFilters) {
         filters.update(change)
@@ -154,7 +192,7 @@ class FeedViewModel(
     }
 
     private suspend fun refreshExplore(current: FeedFilters) = track(FeedTab.EXPLORE) {
-        repository.refreshExplore(current.query, current.category, current.sort)
+        repository.refreshExplore(current.query, current.category, current.sort, current.near)
     }
 
     /** Spinner and error bookkeeping per tab. A failed refresh keeps showing cached items. */
@@ -174,8 +212,9 @@ class FeedViewModel(
             repository: SightingRepository,
             session: Flow<Session?>,
             networkStatus: Flow<NetworkStatus>,
+            locate: suspend () -> LatLng?,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { FeedViewModel(repository, session, networkStatus) }
+            initializer { FeedViewModel(repository, session, networkStatus, locate) }
         }
     }
 }

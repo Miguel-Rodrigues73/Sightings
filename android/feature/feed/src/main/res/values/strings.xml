@@ -12,4 +12,5 @@
     <string name="feed_hint_not_personalized">Showing popular sightings. Follow people or pick interests in your profile to personalise this feed.</string>
     <string name="feed_empty_for_you">Nothing here yet. Pull down to refresh.</string>
     <string name="feed_empty_explore">No sightings match these filters.</string>
+    <string name="nearby_unavailable">Can\'t sort by distance: allow location and turn on GPS, then tap Nearby again.</string>
 </resources>

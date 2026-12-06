@@ -63,6 +63,8 @@ interface SightingsApi {
         @Query("category") category: String? = null,
         @Query("author_id") authorId: Long? = null,
         @Query("sort") sort: String = "recent",
+        @Query("lat") lat: Double? = null,
+        @Query("lng") lng: Double? = null,
         @Query("page") page: Int = 0,
         @Query("size") size: Int = 30,
     ): SightingPageDto
