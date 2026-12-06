@@ -52,6 +52,7 @@ dependencies {
     implementation(project(":feature:lists"))
     implementation(project(":feature:messages"))
     implementation(project(":feature:notifications"))
+    implementation(project(":feature:dashboard"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

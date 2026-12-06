@@ -127,3 +127,18 @@ Decisions, problems and fixes during development. Source material for the report
   Activity tab, where it is useful.
 - Demo helper `scripts/act_as.py`: act as another user from the laptop, so one phone can show
   incoming messages and notifications live.
+
+### Step 7 — statistics dashboard
+- New **stats-service** with no database: it aggregates sightings-service (the user's sightings
+  and their counters) and engagement-service (ratings histogram, likes/ratings/comments given).
+  If engagement is down the dashboard is partial (totals still come from the counters kept by
+  sightings-service); if sightings is down it still shows what the user gave others. The
+  response lists what was unavailable and the app says so.
+- **My statistics** screen, reached from your own profile: totals, a ratings histogram and a
+  6-month publishing history drawn with Compose `Canvas`, sightings per category, the three most
+  popular sightings (tap to open), and activity on others' sightings. Charts have a text
+  description for screen readers.
+- **Offline:** the last dashboard is saved (DataStore, per user) and shown with an "offline,
+  saved …" notice; it refreshes by itself when the network returns.
+- Demo script for the presentation in `docs/DEMO.md`, including which service to stop to show
+  each graceful-degradation case.

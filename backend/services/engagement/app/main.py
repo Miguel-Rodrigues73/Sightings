@@ -12,7 +12,7 @@ from common.config import INTERNAL_TIMEOUT_SECONDS, INTERNAL_TOKEN, SIGHTINGS_UR
 from common.db import as_utc, engine, get_session
 
 from .models import Comment, Like, Rating
-from .schemas import CommentIn, CommentOut, EngagementOut, HistogramOut, RatingIn
+from .schemas import CommentIn, CommentOut, EngagementOut, GivenOut, HistogramOut, RatingIn
 
 log = logging.getLogger(__name__)
 
@@ -286,3 +286,22 @@ def histogram(
         for stars, count in rows:
             bins[stars] = count
     return HistogramOut(histogram=bins, total=sum(bins))
+
+
+@app.get(
+    "/internal/engagement/users/{user_id}/given",
+    response_model=GivenOut,
+    dependencies=[Depends(require_internal)],
+    tags=["internal"],
+)
+def given_by_user(user_id: int, session: Session = Depends(get_session)) -> GivenOut:
+    """How many likes, ratings and comments one user has given (stats-service)."""
+
+    def count(model, column) -> int:  # noqa: ANN001
+        return session.exec(select(func.count()).select_from(model).where(column == user_id)).one()
+
+    return GivenOut(
+        likes=count(Like, Like.user_id),
+        ratings=count(Rating, Rating.user_id),
+        comments=count(Comment, Comment.author_id),
+    )

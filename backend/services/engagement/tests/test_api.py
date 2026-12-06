@@ -56,3 +56,9 @@ def test_comments_ratings_likes_and_histogram():
         assert client.get("/internal/engagement/histogram", params={"sighting_ids": "5"}).status_code == 403
         histogram = client.get("/internal/engagement/histogram", params={"sighting_ids": "5,9"}, headers=INTERNAL).json()
         assert histogram == {"histogram": [1, 0, 0, 0, 0, 1], "total": 2}
+
+        # what each user gave (internal only): Ana kept a comment and a rating, her like was undone
+        assert client.get("/internal/engagement/users/1/given").status_code == 403
+        given = client.get("/internal/engagement/users/1/given", headers=INTERNAL).json()
+        assert given == {"likes": 0, "ratings": 1, "comments": 1}
+        assert client.get("/internal/engagement/users/2/given", headers=INTERNAL).json()["comments"] == 0

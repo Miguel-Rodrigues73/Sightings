@@ -174,3 +174,49 @@ data class NotificationDto(
 
 @Serializable
 data class NotificationUnreadDto(val count: Int, @SerialName("latest_id") val latestId: Long = 0)
+
+// --- stats-service -------------------------------------------------------------------------
+
+@Serializable
+data class StatsTotalsDto(
+    val sightings: Int,
+    val live: Int,
+    val imported: Int,
+    val views: Int,
+    val likes: Int,
+    val comments: Int,
+    val ratings: Int,
+    @SerialName("avg_rating") val avgRating: Float,
+)
+
+@Serializable
+data class CategoryCountDto(val category: String, val count: Int)
+
+@Serializable
+data class MonthCountDto(val month: String, val count: Int)
+
+@Serializable
+data class TopSightingDto(
+    val id: Long,
+    val title: String,
+    val category: String,
+    @SerialName("thumb_url") val thumbUrl: String,
+    @SerialName("view_count") val viewCount: Int = 0,
+    @SerialName("like_count") val likeCount: Int = 0,
+    @SerialName("rating_avg") val ratingAvg: Float = 0f,
+)
+
+@Serializable
+data class GivenDto(val likes: Int, val ratings: Int, val comments: Int)
+
+@Serializable
+data class StatsDto(
+    val totals: StatsTotalsDto? = null,
+    @SerialName("per_category") val perCategory: List<CategoryCountDto> = emptyList(),
+    @SerialName("per_month") val perMonth: List<MonthCountDto> = emptyList(),
+    @SerialName("top_sightings") val topSightings: List<TopSightingDto> = emptyList(),
+    @SerialName("rating_histogram") val ratingHistogram: List<Int>? = null,
+    val given: GivenDto? = null,
+    val unavailable: List<String> = emptyList(),
+    @SerialName("generated_at") val generatedAt: String,
+)

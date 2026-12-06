@@ -19,8 +19,11 @@ docs/       specification (base for the report)
 | 3. Profiles, follow/unfollow, followers/following, user search, edit profile | ✅ done, tested on device |
 | 4. Capture: camera, gallery import, GPS, compass, light, pressure, offline upload queue | ✅ done, tested on device |
 | 5. Favourite lists, delete own sightings, full-photo framing | ✅ done, tested on device |
-| 6. Messages, send a sighting to someone, notifications (inbox, badges, system notifications) | written, to test |
-| 7. Stats dashboard, degradation demo, tests, polish, real demo photos | next |
+| 6. Messages, send a sighting to someone, notifications (inbox, badges, system notifications) | ✅ done, tested on device |
+| 7. Stats dashboard (stats-service + My statistics screen), demo script | written, to test |
+| 8. Real demo photos, full reset, report, video | next |
+
+Demo walkthrough, including stopping services to show graceful degradation: [docs/DEMO.md](docs/DEMO.md).
 
 ## Every work session
 

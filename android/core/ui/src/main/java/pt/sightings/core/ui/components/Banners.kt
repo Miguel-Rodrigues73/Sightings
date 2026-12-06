@@ -29,7 +29,7 @@ import pt.sightings.core.ui.theme.SightingsTheme
 
 /** Shown on every screen while the device is offline: cached data stays visible below it. */
 @Composable
-fun OfflineBanner(modifier: Modifier = Modifier) {
+fun OfflineBanner(modifier: Modifier = Modifier, message: String = stringResource(R.string.offline_banner)) {
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -37,7 +37,7 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.offline_banner), style = MaterialTheme.typography.bodySmall)
+            Text(message, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

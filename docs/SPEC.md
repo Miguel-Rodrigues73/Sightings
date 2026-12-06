@@ -218,9 +218,18 @@ users (follow), messages (message or shared sighting → recipient). `actor_id` 
 
 ### 4.7 stats-service (dashboard aggregator, no database)
 
+Owns no data: on each request it asks sightings-service for the user's sightings and
+engagement-service for the ratings histogram and what the user gave others. A missing source
+gives a partial answer (`partial: true`, `unavailable: ["engagement"]`) instead of an error.
+Totals still work with engagement down, because sightings-service keeps the denormalised counters.
+
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/stats/me` 🔒 | `{total_sightings, total_views, total_comments, total_likes, avg_rating, rating_histogram[6], per_category{}, top_sightings[], partial, unavailable[]}` |
+| GET | `/api/stats/me` 🔒 | `{totals{sightings, live, imported, views, likes, comments, ratings, avg_rating}, per_category[], per_month[6], top_sightings[3], rating_histogram[6], given{likes, ratings, comments}, partial, unavailable[], generated_at}` |
+
+Internal sources: `GET /internal/sightings?author_id=` (sightings),
+`GET /internal/engagement/histogram?sighting_ids=` and
+`GET /internal/engagement/users/{id}/given` (engagement).
 
 ## 5. Android app
 
@@ -244,7 +253,7 @@ repository providers and ViewModel factories).
 | `:feature:lists` | favourite lists |
 | `:feature:messages` | conversations, chat, send a sighting to someone |
 | `:feature:notifications` | activity inbox, notification permission |
-| `:feature:dashboard` | stats dashboard with ratings histogram |
+| `:feature:dashboard` | My statistics: totals, ratings histogram and monthly history (Canvas bar charts), categories, top sightings, activity given; last copy kept for offline |
 
 Dependency rule: features depend on `:core:*` only, never on each other; `:app` wires them.
 

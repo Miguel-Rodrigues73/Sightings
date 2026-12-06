@@ -111,7 +111,7 @@ fun NotificationsScreen(
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.activity_title)) }, windowInsets = WindowInsets(0, 0, 0, 0))
-        if (!state.isOnline) OfflineBanner()
+        if (!state.isOnline) OfflineBanner(message = stringResource(pt.sightings.core.ui.R.string.offline_banner_short))
         state.error?.let { if (state.isOnline) ErrorBanner(stringResource(it.messageRes()), onRetry = onRetry) }
         if (showPermissionCard) {
             Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {

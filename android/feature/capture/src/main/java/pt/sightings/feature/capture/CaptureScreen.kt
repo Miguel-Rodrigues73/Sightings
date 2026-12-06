@@ -181,7 +181,7 @@ fun CaptureScreen(
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.capture_title)) }, windowInsets = WindowInsets(0, 0, 0, 0))
-        if (!state.isOnline) OfflineBanner()
+        if (!state.isOnline) OfflineBanner(message = stringResource(R.string.capture_offline_banner))
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

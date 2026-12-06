@@ -1,0 +1,71 @@
+# Demo walkthrough
+
+About 8–10 minutes. Phone logged in as `tiago_wild`, backend running, a second terminal open in
+`backend/` for `act_as.py` and `docker compose` commands. Each step names the assignment
+requirement it shows.
+
+## Before starting
+
+- `docker compose up` in `backend/`, then `adb reverse tcp:8080 tcp:8080` with the phone plugged in.
+- Phone: Wi-Fi on, Do Not Disturb off, notifications allowed for Sightings.
+- Have one place outdoors (or a plant at a window) ready for a live capture.
+
+## 1. Visitors and accounts (≈1 min)
+
+1. Log out. As a visitor, the Feed shows **Explore**, ordered by popularity. Try a category chip,
+   a search and a sort chip. *Visitors, view and search contents, categories, popularity order, sorting.*
+2. Tap Post or Messages: the app asks you to log in. Log in as `tiago_wild`.
+3. **For you** now ranks by recency, people you follow and your interests. *Personalised order.*
+
+## 2. A sighting and its engagement (≈1.5 min)
+
+1. Open a sighting: photo, field data (where, heading, light, pressure), open in Maps.
+2. Rate it, like it, write a comment. *Comments, 0–5 ratings, likes.*
+3. Save it to a list (create one), then **Send to someone** and pick a person. *Favourite lists, sharing with users.*
+
+## 3. Social (≈1 min)
+
+1. Tap the author → profile with description and their sightings. Follow / unfollow.
+   *Profiles, following.*
+2. Tap **Message** and send a message.
+3. In the terminal: `python scripts/act_as.py rui.trails message tiago_wild "Nice one!"` →
+   within ~15 s a notification arrives; tap it to open the chat. *Messaging, notifications.*
+4. `python scripts/act_as.py rui.trails comment 12 "Great shot!"` → Activity badge + notification
+   that opens the sighting.
+
+## 4. Live capture with the phone's hardware (≈1.5 min)
+
+1. Post → take a photo: the screen shows live compass heading, light, pressure and GPS; the
+   values freeze at the shutter. *Publishing from live data using device hardware.*
+2. Publish. Then import a gallery photo: it is labelled Imported and has no field data.
+   *Publishing from local data.*
+
+## 5. Offline (≈1 min)
+
+1. Airplane mode. The feed still shows the cached sightings with an offline banner.
+   *Offline contents, connectivity adaptation.*
+2. Publish a photo while offline: it waits in the queue. Turn the network back on → it uploads
+   by itself and a "Published" notification appears.
+3. Profile → **My statistics** still opens with the saved numbers ("offline, saved …").
+
+## 6. Graceful degradation (≈2 min)
+
+Each service is its own container, so stop one at a time and show the rest still working.
+
+| Stop | What still works | What the app says |
+|---|---|---|
+| `docker compose stop engagement` | Feed, sighting photo and details, capture, messages | Comments area: service unavailable. My statistics: partial, totals still shown |
+| `docker compose stop users` | Logged-in users keep using the app (each service checks the token itself); For you falls back to popular order | Profiles and people search unavailable |
+| `docker compose stop messages` | Everything except chat | Messages tab: service unavailable |
+| `docker compose stop sightings` | Messages, Activity, lists; feeds show the cache | Feed: service unavailable banner over cached content |
+
+Bring each back with `docker compose start <name>` before stopping the next.
+
+## 7. Statistics dashboard (≈1 min)
+
+Profile → **My statistics**: totals, ratings received (histogram), sightings per month, by
+category, most popular sightings, activity on others' sightings. *History and statistics dashboard.*
+
+## 8. Wrap up (≈30 s)
+
+Show `docker compose ps` (one container per service and per database) and the GitHub repository.

@@ -54,4 +54,5 @@
     <string name="capture_queue_failed">Rejected by the server</string>
     <string name="capture_queue_retry">Retry</string>
     <string name="capture_queue_discard">Discard</string>
+    <string name="capture_offline_banner">You\'re offline. You can still publish: it uploads when you\'re back online.</string>
 </resources>

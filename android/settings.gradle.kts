@@ -26,6 +26,5 @@ include(":app")
 include(":core:data", ":core:ui")
 include(
     ":feature:auth", ":feature:feed", ":feature:sighting", ":feature:profile", ":feature:capture", ":feature:lists",
-    ":feature:messages", ":feature:notifications",
+    ":feature:messages", ":feature:notifications", ":feature:dashboard",
 )
-// Added as it is built: :feature:dashboard

@@ -28,6 +28,7 @@
 
     <!-- Shared UI -->
     <string name="offline_banner">You\'re offline. Showing saved sightings.</string>
+    <string name="offline_banner_short">You\'re offline.</string>
     <string name="action_retry">Retry</string>
     <string name="source_live">Live</string>
     <string name="source_imported">Imported</string>

@@ -188,3 +188,47 @@ fun AppNotification.deepLink(): DeepLink = when {
     actorId != null -> DeepLink.OpenUser(actorId)
     else -> DeepLink.OpenActivity
 }
+
+// --- personal dashboard (stats-service) -----------------------------------------------------
+
+data class StatsTotals(
+    val sightings: Int,
+    val live: Int,
+    val imported: Int,
+    val views: Int,
+    val likes: Int,
+    val comments: Int,
+    val ratings: Int,
+    val avgRating: Float,
+)
+
+data class MonthCount(val month: String, val count: Int) // month = "2026-12"
+
+data class TopSighting(
+    val id: Long,
+    val title: String,
+    val category: Category,
+    val thumbUrl: String,
+    val viewCount: Int,
+    val likeCount: Int,
+    val ratingAvg: Float,
+)
+
+/** What you gave others: your engagement history. */
+data class GivenCounts(val likes: Int, val ratings: Int, val comments: Int)
+
+data class DashboardStats(
+    /** null when sightings-service was down. */
+    val totals: StatsTotals?,
+    val perCategory: List<Pair<Category, Int>>,
+    val perMonth: List<MonthCount>,
+    val topSightings: List<TopSighting>,
+    /** Index = stars (0..5); null when engagement-service was down. */
+    val ratingHistogram: List<Int>?,
+    val given: GivenCounts?,
+    /** Services that couldn't be reached, e.g. ["engagement"]: the dashboard is partial. */
+    val unavailable: List<String>,
+    val generatedAtMillis: Long,
+    /** True when this is the last saved copy, shown because the server couldn't be reached. */
+    val fromCache: Boolean = false,
+)

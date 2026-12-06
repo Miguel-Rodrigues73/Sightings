@@ -33,3 +33,11 @@ class EngagementOut(BaseModel):
 class HistogramOut(BaseModel):
     histogram: list[int]  # index = number of stars (0..5)
     total: int
+
+
+class GivenOut(BaseModel):
+    """What one user gave others: their engagement history for the dashboard."""
+
+    likes: int
+    ratings: int
+    comments: int

@@ -2,7 +2,7 @@
 # Gateway: http://localhost:8080   (Android emulator: http://10.0.2.2:8080)
 #
 # One service = one API container + one database container (database-per-service).
-# stats-service is added later; the gateway already routes to it and answers 503 until it exists.
+# stats-service is the exception: it has no data of its own, it aggregates the others.
 
 name: sightings
 
@@ -198,6 +198,16 @@ services:
     depends_on:
       notifications-db:
         condition: service_healthy
+    restart: unless-stopped
+
+  # --- stats-service (no database: aggregates sightings + engagement) ----------------------
+  stats:
+    build:
+      context: .
+      dockerfile: services/stats/Dockerfile
+    environment:
+      <<: *service-env
+      SERVICE_NAME: stats
     restart: unless-stopped
 
 volumes:

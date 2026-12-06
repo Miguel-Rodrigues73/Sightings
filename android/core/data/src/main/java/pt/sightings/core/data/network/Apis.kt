@@ -161,3 +161,9 @@ interface NotificationsApi {
     @POST("api/notifications/{id}/read")
     suspend fun markRead(@Path("id") id: Long): Response<Unit>
 }
+
+/** stats-service: the personal history and statistics dashboard. */
+interface StatsApi {
+    @GET("api/stats/me")
+    suspend fun myStats(): StatsDto
+}

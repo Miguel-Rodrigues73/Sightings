@@ -99,7 +99,7 @@ fun ConversationsScreen(
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.messages_title)) }, windowInsets = NoInsets)
-        if (!state.isOnline) OfflineBanner()
+        if (!state.isOnline) OfflineBanner(message = stringResource(pt.sightings.core.ui.R.string.offline_banner_short))
         state.error?.let { if (state.isOnline) ErrorBanner(stringResource(it.messageRes()), onRetry = onRetry) }
         when {
             state.isLoading -> LoadingState()
@@ -231,7 +231,7 @@ fun ChatScreen(
                 },
                 windowInsets = NoInsets,
             )
-            if (!state.isOnline) OfflineBanner()
+            if (!state.isOnline) OfflineBanner(message = stringResource(pt.sightings.core.ui.R.string.offline_banner_short))
             Box(modifier = Modifier.weight(1f)) {
                 when {
                     state.isLoading -> LoadingState()

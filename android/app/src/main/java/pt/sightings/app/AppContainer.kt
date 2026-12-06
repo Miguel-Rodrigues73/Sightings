@@ -14,8 +14,10 @@ import pt.sightings.core.data.repository.DefaultEngagementRepository
 import pt.sightings.core.data.repository.DefaultListsRepository
 import pt.sightings.core.data.repository.DefaultMessagesRepository
 import pt.sightings.core.data.repository.DefaultNotificationsRepository
+import pt.sightings.core.data.repository.DefaultStatsRepository
 import pt.sightings.core.data.repository.MessagesRepository
 import pt.sightings.core.data.repository.NotificationsRepository
+import pt.sightings.core.data.repository.StatsRepository
 import pt.sightings.core.data.repository.ListsRepository
 import pt.sightings.core.data.repository.DefaultUserRepository
 import pt.sightings.core.data.repository.EngagementRepository
@@ -67,6 +69,9 @@ class AppContainer(context: Context) {
     val messagesRepository: MessagesRepository = DefaultMessagesRepository(network.messagesApi)
 
     val notificationsRepository: NotificationsRepository = DefaultNotificationsRepository(network.notificationsApi)
+
+    val statsRepository: StatsRepository =
+        DefaultStatsRepository(context, network.statsApi, authRepository.session, network.baseUrl)
 
     /** Unread badges + system notifications for new activity. */
     val inboxSync = InboxSync(context, messagesRepository, notificationsRepository, authRepository.session)

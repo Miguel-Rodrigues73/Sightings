@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cd_back">Back</string>
+    <string name="cd_refresh">Refresh</string>
+
+    <string name="dashboard_title">My statistics</string>
+    <string name="dashboard_from_cache">Offline: showing the numbers saved %1$s.</string>
+    <string name="dashboard_partial">Some numbers are missing right now (unavailable: %1$s).</string>
+    <string name="dashboard_no_sightings">You haven\'t published any sightings yet. Your numbers will appear here.</string>
+
+    <string name="dashboard_sightings">sightings\n%1$d live · %2$d imported</string>
+    <string name="dashboard_views">views</string>
+    <string name="dashboard_likes">likes</string>
+    <string name="dashboard_comments">comments</string>
+    <string name="dashboard_ratings">ratings</string>
+    <string name="dashboard_avg_rating">average rating</string>
+
+    <string name="dashboard_ratings_title">Ratings your sightings received</string>
+    <string name="dashboard_history_title">Sightings published, last 6 months</string>
+    <string name="dashboard_categories_title">By category</string>
+    <string name="dashboard_top_title">Your most popular sightings</string>
+    <string name="dashboard_top_line">%1$d views · %2$d likes · %3$s★</string>
+
+    <string name="dashboard_given_title">Your activity on others\' sightings</string>
+    <string name="dashboard_given_likes">likes given</string>
+    <string name="dashboard_given_ratings">ratings given</string>
+    <string name="dashboard_given_comments">comments written</string>
+</resources>

@@ -63,6 +63,8 @@ import pt.sightings.feature.lists.ListDetailViewModel
 import pt.sightings.feature.lists.MyListsRoute
 import pt.sightings.feature.lists.MyListsViewModel
 import pt.sightings.feature.lists.SaveToListRoute
+import pt.sightings.feature.dashboard.DashboardRoute
+import pt.sightings.feature.dashboard.DashboardViewModel
 import pt.sightings.feature.lists.SaveToListViewModel
 import pt.sightings.feature.messages.ChatRoute
 import pt.sightings.feature.messages.ChatViewModel
@@ -99,6 +101,7 @@ import pt.sightings.feature.sighting.SightingDetailViewModel
 @Serializable data class SaveToListDestination(val sightingId: Long)
 @Serializable data object MessagesDestination
 @Serializable data object ActivityDestination
+@Serializable data object DashboardDestination
 @Serializable data class ChatDestination(val userId: Long, val username: String)
 @Serializable data class ShareSightingDestination(val sightingId: Long, val title: String)
 
@@ -273,6 +276,7 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                     onFollowingClick = { id -> navController.navigate(FollowingDestination(id)) },
                     onEditProfile = { navController.navigate(EditProfileDestination) },
                     onMyLists = { navController.navigate(MyListsDestination) },
+                    onMyStats = { navController.navigate(DashboardDestination) },
                     onMessage = openChat,
                     onLogin = openLogin,
                     onCreateAccount = { navController.navigate(RegisterDestination) },
@@ -289,6 +293,7 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                     onFollowingClick = { id -> navController.navigate(FollowingDestination(id)) },
                     onEditProfile = { navController.navigate(EditProfileDestination) },
                     onMyLists = { navController.navigate(MyListsDestination) },
+                    onMyStats = { navController.navigate(DashboardDestination) },
                     onMessage = openChat,
                     onLogin = openLogin,
                     onCreateAccount = { navController.navigate(RegisterDestination) },
@@ -349,6 +354,17 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                 SaveToListRoute(
                     viewModel = viewModel(factory = SaveToListViewModel.factory(sightingId, container.listsRepository)),
                     onDone = { navController.navigateUp() },
+                )
+            }
+
+            // --- dashboard -----------------------------------------------------------------------
+            composable<DashboardDestination> {
+                DashboardRoute(
+                    viewModel = viewModel(
+                        factory = DashboardViewModel.factory(container.statsRepository, container.connectivity.status),
+                    ),
+                    onBack = { navController.navigateUp() },
+                    onSightingClick = openSighting,
                 )
             }
 

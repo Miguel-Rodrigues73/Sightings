@@ -65,6 +65,7 @@ fun ProfileRoute(
     onFollowingClick: (Long) -> Unit,
     onEditProfile: () -> Unit,
     onMyLists: () -> Unit,
+    onMyStats: () -> Unit,
     onMessage: (userId: Long, username: String) -> Unit,
     onLogin: () -> Unit,
     onCreateAccount: () -> Unit,
@@ -85,6 +86,7 @@ fun ProfileRoute(
         onFollowingClick = onFollowingClick,
         onEditProfile = onEditProfile,
         onMyLists = onMyLists,
+        onMyStats = onMyStats,
         onMessage = { userId, username -> if (state.isLoggedIn) onMessage(userId, username) else onLogin() },
         onLogin = onLogin,
         onCreateAccount = onCreateAccount,
@@ -106,6 +108,7 @@ fun ProfileScreen(
     onFollowingClick: (Long) -> Unit,
     onEditProfile: () -> Unit,
     onMyLists: () -> Unit,
+    onMyStats: () -> Unit,
     onMessage: (userId: Long, username: String) -> Unit,
     onLogin: () -> Unit,
     onCreateAccount: () -> Unit,
@@ -159,6 +162,7 @@ fun ProfileScreen(
                         onFollowersClick = onFollowersClick,
                         onFollowingClick = onFollowingClick,
                         onMyLists = onMyLists,
+                        onMyStats = onMyStats,
                         onMessage = onMessage,
                     )
                 }
@@ -187,6 +191,7 @@ private fun ProfileHeader(
     onFollowersClick: (Long) -> Unit,
     onFollowingClick: (Long) -> Unit,
     onMyLists: () -> Unit,
+    onMyStats: () -> Unit,
     onMessage: (userId: Long, username: String) -> Unit,
 ) {
     val user = state.user ?: return
@@ -220,8 +225,13 @@ private fun ProfileHeader(
             }
         }
         if (state.isOwnProfile) {
-            OutlinedButton(onClick = onMyLists, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.action_my_lists))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onMyLists, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.action_my_lists))
+                }
+                OutlinedButton(onClick = onMyStats, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.action_my_stats))
+                }
             }
         } else {
             val enabled = state.isOnline && !state.isFollowBusy
@@ -302,7 +312,7 @@ private fun ProfilePreview() {
                 user = User(2, "ana_birds", "Birdwatcher from Porto.", listOf(Category.BIRD, Category.HERP), 12, 3, false),
             ),
             showBack = true, onBack = {}, onRefresh = {}, onToggleFollow = {}, onLogout = {}, onSightingClick = {},
-            onFollowersClick = {}, onFollowingClick = {}, onEditProfile = {}, onMyLists = {}, onMessage = { _, _ -> }, onLogin = {}, onCreateAccount = {},
+            onFollowersClick = {}, onFollowingClick = {}, onEditProfile = {}, onMyLists = {}, onMyStats = {}, onMessage = { _, _ -> }, onLogin = {}, onCreateAccount = {},
         )
     }
 }
