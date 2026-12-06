@@ -114,6 +114,8 @@ follows(follower_id FK, followee_id FK, created_at)   PK(follower_id, followee_i
 | POST | `/api/auth/login` | `{username, password}` → `{token, user}` |
 | GET | `/api/users/me` 🔒 | own profile |
 | PATCH | `/api/users/me` 🔒 | `{bio?, interests?}` |
+| PUT / DELETE | `/api/users/me/avatar` 🔒 | set (multipart `photo`, cropped to 320×320) / remove your profile photo |
+| GET | `/api/users/{id}/avatar` | profile photo (JPEG), 404 if none: the app shows initials |
 | GET | `/api/users?q=` | search users by username |
 | GET | `/api/users/{id}` | public profile (+ `is_following` when authenticated) |
 | POST / DELETE | `/api/users/{id}/follow` 🔒 | follow / unfollow |

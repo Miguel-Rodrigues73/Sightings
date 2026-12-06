@@ -121,7 +121,7 @@ private fun ConversationRow(conversation: Conversation, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(conversation.username)
+        Avatar(conversation.username, userId = conversation.userId)
         Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
                 conversation.username,
@@ -220,7 +220,7 @@ fun ChatScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.clickable(onClick = onOpenProfile),
                     ) {
-                        Avatar(state.otherUsername, size = 32.dp)
+                        Avatar(state.otherUsername, size = 32.dp, userId = state.otherUserId)
                         Text(state.otherUsername, modifier = Modifier.padding(start = 12.dp))
                     }
                 },
@@ -418,7 +418,7 @@ fun ShareSightingScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Avatar(user.username)
+                        Avatar(user.username, userId = user.id)
                         Text(
                             user.username,
                             style = MaterialTheme.typography.titleMedium,

@@ -5,6 +5,7 @@ import tempfile
 _tmp = tempfile.mkdtemp()
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/users-test.db"
 os.environ["INTERNAL_TOKEN"] = "test-internal"
+os.environ["AVATAR_DIR"] = f"{_tmp}/avatars"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -69,3 +70,31 @@ def test_register_login_profile_follow_and_internal_context():
         assert client.get(f"/users/{rui_id}").json()["followers_count"] == 0
 
         assert client.get("/health").json()["status"] == "ok"
+
+
+def test_profile_photo():
+    import io
+
+    from PIL import Image
+
+    def jpeg(width, height):
+        buffer = io.BytesIO()
+        Image.new("RGB", (width, height), (40, 120, 60)).save(buffer, "JPEG")
+        return buffer.getvalue()
+
+    with TestClient(app) as client:
+        token = client.post("/auth/register", json={"username": "photo", "password": "secret123"}).json()["token"]
+        user_id = client.get("/users/me", headers=auth(token)).json()["id"]
+        assert client.get(f"/users/{user_id}/avatar").status_code == 404  # no photo: app shows initials
+        assert client.put("/users/me/avatar", files={"photo": ("a.jpg", jpeg(800, 400), "image/jpeg")}).status_code == 401
+        bad = client.put("/users/me/avatar", files={"photo": ("a.txt", b"not an image", "text/plain")}, headers=auth(token))
+        assert bad.status_code == 422
+
+        ok = client.put("/users/me/avatar", files={"photo": ("a.jpg", jpeg(800, 400), "image/jpeg")}, headers=auth(token))
+        assert ok.status_code == 204
+        photo = client.get(f"/users/{user_id}/avatar")
+        assert photo.status_code == 200 and photo.headers["content-type"] == "image/jpeg"
+        assert Image.open(io.BytesIO(photo.content)).size == (320, 320)  # cropped to a square
+
+        assert client.delete("/users/me/avatar", headers=auth(token)).status_code == 204
+        assert client.get(f"/users/{user_id}/avatar").status_code == 404

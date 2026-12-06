@@ -101,6 +101,7 @@ class ConversationsViewModel(
 
 data class ChatUiState(
     val otherUsername: String,
+    val otherUserId: Long? = null,
     val myUserId: Long? = null,
     val messages: List<ChatMessage> = emptyList(),
     val draft: String = "",
@@ -120,7 +121,7 @@ class ChatViewModel(
     networkStatus: Flow<NetworkStatus>,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ChatUiState(otherUsername = otherUsername, myUserId = session.value?.userId))
+    private val _uiState = MutableStateFlow(ChatUiState(otherUsername = otherUsername, otherUserId = otherUserId, myUserId = session.value?.userId))
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
     private val poller = Poller(POLL_MS) { loadNewer() }

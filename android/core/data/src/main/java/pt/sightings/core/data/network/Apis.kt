@@ -29,6 +29,13 @@ interface UsersApi {
     @PATCH("api/users/me")
     suspend fun updateMe(@Body body: UpdateMeRequest): UserDto
 
+    @Multipart
+    @PUT("api/users/me/avatar")
+    suspend fun uploadAvatar(@Part photo: MultipartBody.Part): Response<Unit>
+
+    @DELETE("api/users/me/avatar")
+    suspend fun deleteAvatar(): Response<Unit>
+
     @GET("api/users/{id}")
     suspend fun user(@Path("id") id: Long): UserDto
 

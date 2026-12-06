@@ -18,6 +18,7 @@ import pt.sightings.core.data.error.errorKind
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.UserSummary
 import pt.sightings.core.data.repository.AuthRepository
+import pt.sightings.core.data.repository.ProfilePhotoRepository
 import pt.sightings.core.data.repository.UserRepository
 
 // --- People: user search, followers, following ----------------------------------------------
@@ -86,6 +87,9 @@ class PeopleViewModel(
 // --- Edit own profile ------------------------------------------------------------------------
 
 data class EditProfileUiState(
+    val userId: Long? = null,
+    val username: String = "",
+    val isPhotoBusy: Boolean = false,
     val bio: String = "",
     val interests: Set<Category> = emptySet(),
     val isLoading: Boolean = true,
@@ -97,6 +101,7 @@ data class EditProfileUiState(
 class EditProfileViewModel(
     private val users: UserRepository,
     private val auth: AuthRepository,
+    private val photos: ProfilePhotoRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EditProfileUiState())
@@ -112,7 +117,15 @@ class EditProfileViewModel(
         viewModelScope.launch {
             users.user(id)
                 .onSuccess { user ->
-                    _uiState.update { it.copy(bio = user.bio, interests = user.interests.toSet(), isLoading = false) }
+                    _uiState.update {
+                        it.copy(
+                            userId = user.id,
+                            username = user.username,
+                            bio = user.bio,
+                            interests = user.interests.toSet(),
+                            isLoading = false,
+                        )
+                    }
                 }
                 .onFailure { e -> _uiState.update { it.copy(isLoading = false, error = e.errorKind) } }
         }
@@ -122,6 +135,21 @@ class EditProfileViewModel(
 
     fun onInterestToggled(category: Category) = _uiState.update {
         it.copy(interests = if (category in it.interests) it.interests - category else it.interests + category)
+    }
+
+    /** Uploaded straight away (not on Save), like most apps. */
+    fun onPhotoPicked(image: ByteArray, mimeType: String) = changePhoto { photos.upload(image, mimeType) }
+
+    fun onRemovePhoto() = changePhoto { photos.remove() }
+
+    private fun changePhoto(action: suspend () -> Result<Unit>) {
+        if (_uiState.value.isPhotoBusy) return
+        _uiState.update { it.copy(isPhotoBusy = true, error = null) }
+        viewModelScope.launch {
+            action()
+                .onSuccess { _uiState.update { it.copy(isPhotoBusy = false) } }
+                .onFailure { e -> _uiState.update { it.copy(isPhotoBusy = false, error = e.errorKind) } }
+        }
     }
 
     fun save() {
@@ -136,7 +164,7 @@ class EditProfileViewModel(
     }
 
     companion object {
-        fun factory(users: UserRepository, auth: AuthRepository): ViewModelProvider.Factory =
-            viewModelFactory { initializer { EditProfileViewModel(users, auth) } }
+        fun factory(users: UserRepository, auth: AuthRepository, photos: ProfilePhotoRepository): ViewModelProvider.Factory =
+            viewModelFactory { initializer { EditProfileViewModel(users, auth, photos) } }
     }
 }

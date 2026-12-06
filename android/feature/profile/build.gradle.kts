@@ -34,6 +34,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.coil.compose)
+    implementation(libs.androidx.activity.compose) // photo picker for the profile photo
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)

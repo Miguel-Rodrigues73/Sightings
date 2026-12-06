@@ -142,3 +142,18 @@ Decisions, problems and fixes during development. Source material for the report
   saved …" notice; it refreshes by itself when the network returns.
 - Demo script for the presentation in `docs/DEMO.md`, including which service to stop to show
   each graceful-degradation case.
+
+### Step 8 — landscape layout and profile photos
+- **Issue found in testing:** sideways, Explore could barely scroll: title bar, tabs, search,
+  category chips, sort chips and the bottom bar filled almost the whole height. Now, when the
+  screen is short (`screenHeightDp < 480`): the bottom bar becomes a navigation rail on the left,
+  the feed drops its title bar ("Find people" moves next to the tabs), and in every orientation
+  the Explore filters scroll away with the list instead of staying pinned. Wide screens show the
+  feed as a 2+ column grid (`GridCells.Adaptive(320.dp)`).
+- **Profile photos:** picked with the system photo picker (no storage permission) on Edit
+  profile, uploaded as-is; users-service fixes the rotation from EXIF, crops to 320×320 and
+  stores `<user id>.jpg` in its own volume. No database column: any screen that knows a user id
+  loads `/api/users/<id>/avatar`, and a 404 simply leaves the initials avatar (also the offline
+  fallback). Photos appear on profiles, people lists, conversations, chat, comments and the
+  sighting page. A version number in the URL changes when you change your photo, so caches
+  reload it.

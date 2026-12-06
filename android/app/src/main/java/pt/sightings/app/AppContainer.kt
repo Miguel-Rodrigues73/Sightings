@@ -14,9 +14,11 @@ import pt.sightings.core.data.repository.DefaultEngagementRepository
 import pt.sightings.core.data.repository.DefaultListsRepository
 import pt.sightings.core.data.repository.DefaultMessagesRepository
 import pt.sightings.core.data.repository.DefaultNotificationsRepository
+import pt.sightings.core.data.repository.DefaultProfilePhotoRepository
 import pt.sightings.core.data.repository.DefaultStatsRepository
 import pt.sightings.core.data.repository.MessagesRepository
 import pt.sightings.core.data.repository.NotificationsRepository
+import pt.sightings.core.data.repository.ProfilePhotoRepository
 import pt.sightings.core.data.repository.StatsRepository
 import pt.sightings.core.data.repository.ListsRepository
 import pt.sightings.core.data.repository.DefaultUserRepository
@@ -69,6 +71,8 @@ class AppContainer(context: Context) {
     val messagesRepository: MessagesRepository = DefaultMessagesRepository(network.messagesApi)
 
     val notificationsRepository: NotificationsRepository = DefaultNotificationsRepository(network.notificationsApi)
+
+    val profilePhotoRepository: ProfilePhotoRepository = DefaultProfilePhotoRepository(network.usersApi)
 
     val statsRepository: StatsRepository =
         DefaultStatsRepository(context, network.statsApi, authRepository.session, network.baseUrl)

@@ -53,6 +53,8 @@ services:
       <<: *service-env
       SERVICE_NAME: users
       DATABASE_URL: postgresql+psycopg://users:${DB_PASSWORD}@users-db:5432/users
+    volumes:
+      - users-avatars:/data/avatars   # profile photos
     depends_on:
       users-db:
         condition: service_healthy
@@ -218,3 +220,4 @@ volumes:
   lists-db-data:
   messages-db-data:
   notifications-db-data:
+  users-avatars:

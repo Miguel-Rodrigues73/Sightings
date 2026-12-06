@@ -1,6 +1,7 @@
 package pt.sightings.app.navigation
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
@@ -13,6 +14,8 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +51,7 @@ import pt.sightings.app.AppContainer
 import pt.sightings.app.R
 import pt.sightings.core.data.model.DeepLink
 import pt.sightings.core.data.model.InboxCounts
+import pt.sightings.core.ui.isCompactHeight
 import pt.sightings.feature.auth.LoginRoute
 import pt.sightings.feature.capture.CaptureRoute
 import pt.sightings.feature.capture.CaptureViewModel
@@ -185,26 +189,25 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
         onDeepLinkHandled()
     }
 
+    // Phone held sideways: the bar moves to a rail on the left, so screens keep their height.
+    val useRail = isCompactHeight()
+    val selectTab: (TopLevelItem) -> Unit = { item ->
+        if (item.requiresLogin && session == null) openLogin() else navController.navigateTopLevel(item.route)
+    }
+    val isSelected: (TopLevelItem) -> Boolean = { item ->
+        destination?.hierarchy?.any { it.hasRoute(item.route::class) } == true
+    }
+    val badgeOf: (TopLevelItem) -> Int = { item -> if (session == null) 0 else item.badge(inboxCounts) }
+
     Scaffold(
         bottomBar = {
-            if (showBottomBar) {
+            if (showBottomBar && !useRail) {
                 NavigationBar {
                     topLevelItems.forEach { item ->
                         NavigationBarItem(
-                            selected = destination?.hierarchy?.any { it.hasRoute(item.route::class) } == true,
-                            onClick = {
-                                if (item.requiresLogin && session == null) {
-                                    openLogin()
-                                } else {
-                                    navController.navigateTopLevel(item.route)
-                                }
-                            },
-                            icon = {
-                                val count = if (session == null) 0 else item.badge(inboxCounts)
-                                BadgedBox(badge = { if (count > 0) Badge { Text(if (count > 99) "99+" else count.toString()) } }) {
-                                    Icon(item.icon, contentDescription = null)
-                                }
-                            },
+                            selected = isSelected(item),
+                            onClick = { selectTab(item) },
+                            icon = { TabIcon(item, badgeOf(item)) },
                             label = { Text(stringResource(item.label)) },
                         )
                     }
@@ -212,250 +215,275 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
             }
         },
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = FeedDestination,
-            modifier = Modifier.padding(innerPadding),
-        ) {
-            composable<FeedDestination> {
-                FeedRoute(
-                    viewModel = viewModel(
-                        factory = FeedViewModel.factory(
-                            repository = container.sightingRepository,
-                            session = container.authRepository.session,
-                            networkStatus = container.connectivity.status,
-                        ),
-                    ),
-                    onSightingClick = openSighting,
-                    onFindPeople = { navController.navigate(PeopleSearchDestination) },
-                )
-            }
-            composable<SightingDestination> { entry ->
-                val id = entry.toRoute<SightingDestination>().id
-                SightingDetailRoute(
-                    viewModel = viewModel(
-                        factory = SightingDetailViewModel.factory(
-                            sightingId = id,
-                            sightings = container.sightingRepository,
-                            engagement = container.engagementRepository,
-                            session = container.authRepository.session,
-                            networkStatus = container.connectivity.status,
-                        ),
-                    ),
-                    onBack = { navController.navigateUp() },
-                    onLoginRequired = openLogin,
-                    onAuthorClick = openUser,
-                    onSaveToList = { sightingId -> navController.navigate(SaveToListDestination(sightingId)) },
-                    onSendToUser = { sightingId, title -> navController.navigate(ShareSightingDestination(sightingId, title)) },
-                )
-            }
-            composable<CaptureDestination> {
-                val appContext = LocalContext.current.applicationContext
-                val sensors = remember { FieldSensors(appContext) }
-                val locationReader = remember { LocationReader(appContext) }
-                CaptureRoute(
-                    viewModel = viewModel(
-                        factory = CaptureViewModel.factory(
-                            uploads = container.uploadRepository,
-                            sensors = sensors,
-                            locationReader = locationReader,
-                            networkStatus = container.connectivity.status,
-                        ),
-                    ),
-                )
-            }
-
-            // --- profiles ---------------------------------------------------------------------
-            composable<ProfileDestination> {
-                ProfileRoute(
-                    viewModel = profileViewModel(container, targetUserId = null),
-                    showBack = false,
-                    onBack = {},
-                    onSightingClick = openSighting,
-                    onFollowersClick = { id -> navController.navigate(FollowersDestination(id)) },
-                    onFollowingClick = { id -> navController.navigate(FollowingDestination(id)) },
-                    onEditProfile = { navController.navigate(EditProfileDestination) },
-                    onMyLists = { navController.navigate(MyListsDestination) },
-                    onMyStats = { navController.navigate(DashboardDestination) },
-                    onMessage = openChat,
-                    onLogin = openLogin,
-                    onCreateAccount = { navController.navigate(RegisterDestination) },
-                )
-            }
-            composable<UserProfileDestination> { entry ->
-                val userId = entry.toRoute<UserProfileDestination>().userId
-                ProfileRoute(
-                    viewModel = profileViewModel(container, targetUserId = userId),
-                    showBack = true,
-                    onBack = { navController.navigateUp() },
-                    onSightingClick = openSighting,
-                    onFollowersClick = { id -> navController.navigate(FollowersDestination(id)) },
-                    onFollowingClick = { id -> navController.navigate(FollowingDestination(id)) },
-                    onEditProfile = { navController.navigate(EditProfileDestination) },
-                    onMyLists = { navController.navigate(MyListsDestination) },
-                    onMyStats = { navController.navigate(DashboardDestination) },
-                    onMessage = openChat,
-                    onLogin = openLogin,
-                    onCreateAccount = { navController.navigate(RegisterDestination) },
-                )
-            }
-            composable<EditProfileDestination> {
-                EditProfileRoute(
-                    viewModel = viewModel(
-                        factory = EditProfileViewModel.factory(container.userRepository, container.authRepository),
-                    ),
-                    onDone = { navController.navigateUp() },
-                )
-            }
-            composable<PeopleSearchDestination> {
-                PeopleRoute(
-                    viewModel = viewModel(factory = PeopleViewModel.factory(PeopleMode.SEARCH, null, container.userRepository)),
-                    onBack = { navController.navigateUp() },
-                    onUserClick = openUser,
-                )
-            }
-            composable<FollowersDestination> { entry ->
-                val userId = entry.toRoute<FollowersDestination>().userId
-                PeopleRoute(
-                    viewModel = viewModel(factory = PeopleViewModel.factory(PeopleMode.FOLLOWERS, userId, container.userRepository)),
-                    onBack = { navController.navigateUp() },
-                    onUserClick = openUser,
-                )
-            }
-            composable<FollowingDestination> { entry ->
-                val userId = entry.toRoute<FollowingDestination>().userId
-                PeopleRoute(
-                    viewModel = viewModel(factory = PeopleViewModel.factory(PeopleMode.FOLLOWING, userId, container.userRepository)),
-                    onBack = { navController.navigateUp() },
-                    onUserClick = openUser,
-                )
-            }
-
-            // --- favourite lists ----------------------------------------------------------------
-            composable<MyListsDestination> {
-                MyListsRoute(
-                    viewModel = viewModel(factory = MyListsViewModel.factory(container.listsRepository)),
-                    onBack = { navController.navigateUp() },
-                    onOpenList = { id -> navController.navigate(ListDetailDestination(id)) },
-                )
-            }
-            composable<ListDetailDestination> { entry ->
-                val listId = entry.toRoute<ListDetailDestination>().listId
-                ListDetailRoute(
-                    viewModel = viewModel(
-                        factory = ListDetailViewModel.factory(listId, container.listsRepository, container.sightingRepository),
-                    ),
-                    onBack = { navController.navigateUp() },
-                    onSightingClick = openSighting,
-                )
-            }
-            composable<SaveToListDestination> { entry ->
-                val sightingId = entry.toRoute<SaveToListDestination>().sightingId
-                SaveToListRoute(
-                    viewModel = viewModel(factory = SaveToListViewModel.factory(sightingId, container.listsRepository)),
-                    onDone = { navController.navigateUp() },
-                )
-            }
-
-            // --- dashboard -----------------------------------------------------------------------
-            composable<DashboardDestination> {
-                DashboardRoute(
-                    viewModel = viewModel(
-                        factory = DashboardViewModel.factory(container.statsRepository, container.connectivity.status),
-                    ),
-                    onBack = { navController.navigateUp() },
-                    onSightingClick = openSighting,
-                )
-            }
-
-            // --- messages and notifications ----------------------------------------------------
-            composable<MessagesDestination> {
-                ConversationsRoute(
-                    viewModel = viewModel(
-                        factory = ConversationsViewModel.factory(container.messagesRepository, container.connectivity.status),
-                    ),
-                    onOpenChat = openChat,
-                )
-            }
-            composable<ChatDestination> { entry ->
-                val route = entry.toRoute<ChatDestination>()
-                // While this chat is open its messages don't need a system notification; when it
-                // closes, the unread badge is refreshed (opening the chat marked them read).
-                DisposableEffect(route.userId) {
-                    container.inboxSync.activeChatUserId = route.userId
-                    onDispose {
-                        if (container.inboxSync.activeChatUserId == route.userId) container.inboxSync.activeChatUserId = null
-                        refreshInbox()
+        Row(modifier = Modifier.padding(innerPadding)) {
+            if (showBottomBar && useRail) {
+                NavigationRail {
+                    topLevelItems.forEach { item ->
+                        NavigationRailItem(
+                            selected = isSelected(item),
+                            onClick = { selectTab(item) },
+                            icon = { TabIcon(item, badgeOf(item)) },
+                            label = { Text(stringResource(item.label)) },
+                        )
                     }
                 }
-                ChatRoute(
-                    viewModel = viewModel(
-                        factory = ChatViewModel.factory(
-                            otherUserId = route.userId,
-                            otherUsername = route.username,
-                            messages = container.messagesRepository,
-                            session = container.authRepository.session,
-                            networkStatus = container.connectivity.status,
-                        ),
-                    ),
-                    onBack = { navController.navigateUp() },
-                    onOpenProfile = { openUser(route.userId) },
-                    onSightingClick = openSighting,
-                )
             }
-            composable<ShareSightingDestination> { entry ->
-                val route = entry.toRoute<ShareSightingDestination>()
-                ShareSightingRoute(
-                    viewModel = viewModel(
-                        factory = ShareSightingViewModel.factory(
-                            sightingId = route.sightingId,
-                            users = container.userRepository,
-                            messages = container.messagesRepository,
-                            session = container.authRepository.session,
+            NavHost(
+                navController = navController,
+                startDestination = FeedDestination,
+                modifier = Modifier.weight(1f),
+            ) {
+                composable<FeedDestination> {
+                    FeedRoute(
+                        viewModel = viewModel(
+                            factory = FeedViewModel.factory(
+                                repository = container.sightingRepository,
+                                session = container.authRepository.session,
+                                networkStatus = container.connectivity.status,
+                            ),
                         ),
-                    ),
-                    sightingTitle = route.title,
-                    onDone = { navController.navigateUp() },
-                )
-            }
-            composable<ActivityDestination> {
-                NotificationsRoute(
-                    viewModel = viewModel(
-                        factory = NotificationsViewModel.factory(
-                            repository = container.notificationsRepository,
-                            networkStatus = container.connectivity.status,
-                            onInboxChanged = refreshInbox,
+                        onSightingClick = openSighting,
+                        onFindPeople = { navController.navigate(PeopleSearchDestination) },
+                    )
+                }
+                composable<SightingDestination> { entry ->
+                    val id = entry.toRoute<SightingDestination>().id
+                    SightingDetailRoute(
+                        viewModel = viewModel(
+                            factory = SightingDetailViewModel.factory(
+                                sightingId = id,
+                                sightings = container.sightingRepository,
+                                engagement = container.engagementRepository,
+                                session = container.authRepository.session,
+                                networkStatus = container.connectivity.status,
+                            ),
                         ),
-                    ),
-                    onOpen = { link ->
-                        when (link) {
-                            is DeepLink.OpenSighting -> openSighting(link.sightingId)
-                            is DeepLink.OpenUser -> openUser(link.userId)
-                            is DeepLink.OpenChat -> openChat(link.userId, link.username)
-                            DeepLink.OpenActivity -> Unit
-                        }
-                    },
-                )
-            }
+                        onBack = { navController.navigateUp() },
+                        onLoginRequired = openLogin,
+                        onAuthorClick = openUser,
+                        onSaveToList = { sightingId -> navController.navigate(SaveToListDestination(sightingId)) },
+                        onSendToUser = { sightingId, title -> navController.navigate(ShareSightingDestination(sightingId, title)) },
+                    )
+                }
+                composable<CaptureDestination> {
+                    val appContext = LocalContext.current.applicationContext
+                    val sensors = remember { FieldSensors(appContext) }
+                    val locationReader = remember { LocationReader(appContext) }
+                    CaptureRoute(
+                        viewModel = viewModel(
+                            factory = CaptureViewModel.factory(
+                                uploads = container.uploadRepository,
+                                sensors = sensors,
+                                locationReader = locationReader,
+                                networkStatus = container.connectivity.status,
+                            ),
+                        ),
+                    )
+                }
 
-            // --- auth -------------------------------------------------------------------------
-            composable<LoginDestination> {
-                LoginRoute(
-                    viewModel = viewModel(factory = LoginViewModel.factory(container.authRepository)),
-                    onLoggedIn = { navController.popBackStack() },
-                    onCreateAccount = { navController.navigate(RegisterDestination) },
-                    onContinueAsVisitor = { navController.popBackStack() },
-                )
-            }
-            composable<RegisterDestination> {
-                RegisterRoute(
-                    viewModel = viewModel(factory = RegisterViewModel.factory(container.authRepository)),
-                    // Leave both auth screens and land on the (now personalised) feed.
-                    onRegistered = { navController.popBackStack(FeedDestination, inclusive = false) },
-                    onBack = { navController.popBackStack() },
-                )
+                // --- profiles ---------------------------------------------------------------------
+                composable<ProfileDestination> {
+                    ProfileRoute(
+                        viewModel = profileViewModel(container, targetUserId = null),
+                        showBack = false,
+                        onBack = {},
+                        onSightingClick = openSighting,
+                        onFollowersClick = { id -> navController.navigate(FollowersDestination(id)) },
+                        onFollowingClick = { id -> navController.navigate(FollowingDestination(id)) },
+                        onEditProfile = { navController.navigate(EditProfileDestination) },
+                        onMyLists = { navController.navigate(MyListsDestination) },
+                        onMyStats = { navController.navigate(DashboardDestination) },
+                        onMessage = openChat,
+                        onLogin = openLogin,
+                        onCreateAccount = { navController.navigate(RegisterDestination) },
+                    )
+                }
+                composable<UserProfileDestination> { entry ->
+                    val userId = entry.toRoute<UserProfileDestination>().userId
+                    ProfileRoute(
+                        viewModel = profileViewModel(container, targetUserId = userId),
+                        showBack = true,
+                        onBack = { navController.navigateUp() },
+                        onSightingClick = openSighting,
+                        onFollowersClick = { id -> navController.navigate(FollowersDestination(id)) },
+                        onFollowingClick = { id -> navController.navigate(FollowingDestination(id)) },
+                        onEditProfile = { navController.navigate(EditProfileDestination) },
+                        onMyLists = { navController.navigate(MyListsDestination) },
+                        onMyStats = { navController.navigate(DashboardDestination) },
+                        onMessage = openChat,
+                        onLogin = openLogin,
+                        onCreateAccount = { navController.navigate(RegisterDestination) },
+                    )
+                }
+                composable<EditProfileDestination> {
+                    EditProfileRoute(
+                        viewModel = viewModel(
+                            factory = EditProfileViewModel.factory(
+                                container.userRepository,
+                                container.authRepository,
+                                container.profilePhotoRepository,
+                            ),
+                        ),
+                        onDone = { navController.navigateUp() },
+                    )
+                }
+                composable<PeopleSearchDestination> {
+                    PeopleRoute(
+                        viewModel = viewModel(factory = PeopleViewModel.factory(PeopleMode.SEARCH, null, container.userRepository)),
+                        onBack = { navController.navigateUp() },
+                        onUserClick = openUser,
+                    )
+                }
+                composable<FollowersDestination> { entry ->
+                    val userId = entry.toRoute<FollowersDestination>().userId
+                    PeopleRoute(
+                        viewModel = viewModel(factory = PeopleViewModel.factory(PeopleMode.FOLLOWERS, userId, container.userRepository)),
+                        onBack = { navController.navigateUp() },
+                        onUserClick = openUser,
+                    )
+                }
+                composable<FollowingDestination> { entry ->
+                    val userId = entry.toRoute<FollowingDestination>().userId
+                    PeopleRoute(
+                        viewModel = viewModel(factory = PeopleViewModel.factory(PeopleMode.FOLLOWING, userId, container.userRepository)),
+                        onBack = { navController.navigateUp() },
+                        onUserClick = openUser,
+                    )
+                }
+
+                // --- favourite lists ----------------------------------------------------------------
+                composable<MyListsDestination> {
+                    MyListsRoute(
+                        viewModel = viewModel(factory = MyListsViewModel.factory(container.listsRepository)),
+                        onBack = { navController.navigateUp() },
+                        onOpenList = { id -> navController.navigate(ListDetailDestination(id)) },
+                    )
+                }
+                composable<ListDetailDestination> { entry ->
+                    val listId = entry.toRoute<ListDetailDestination>().listId
+                    ListDetailRoute(
+                        viewModel = viewModel(
+                            factory = ListDetailViewModel.factory(listId, container.listsRepository, container.sightingRepository),
+                        ),
+                        onBack = { navController.navigateUp() },
+                        onSightingClick = openSighting,
+                    )
+                }
+                composable<SaveToListDestination> { entry ->
+                    val sightingId = entry.toRoute<SaveToListDestination>().sightingId
+                    SaveToListRoute(
+                        viewModel = viewModel(factory = SaveToListViewModel.factory(sightingId, container.listsRepository)),
+                        onDone = { navController.navigateUp() },
+                    )
+                }
+
+                // --- dashboard -----------------------------------------------------------------------
+                composable<DashboardDestination> {
+                    DashboardRoute(
+                        viewModel = viewModel(
+                            factory = DashboardViewModel.factory(container.statsRepository, container.connectivity.status),
+                        ),
+                        onBack = { navController.navigateUp() },
+                        onSightingClick = openSighting,
+                    )
+                }
+
+                // --- messages and notifications ----------------------------------------------------
+                composable<MessagesDestination> {
+                    ConversationsRoute(
+                        viewModel = viewModel(
+                            factory = ConversationsViewModel.factory(container.messagesRepository, container.connectivity.status),
+                        ),
+                        onOpenChat = openChat,
+                    )
+                }
+                composable<ChatDestination> { entry ->
+                    val route = entry.toRoute<ChatDestination>()
+                    // While this chat is open its messages don't need a system notification; when it
+                    // closes, the unread badge is refreshed (opening the chat marked them read).
+                    DisposableEffect(route.userId) {
+                        container.inboxSync.activeChatUserId = route.userId
+                        onDispose {
+                            if (container.inboxSync.activeChatUserId == route.userId) container.inboxSync.activeChatUserId = null
+                            refreshInbox()
+                        }
+                    }
+                    ChatRoute(
+                        viewModel = viewModel(
+                            factory = ChatViewModel.factory(
+                                otherUserId = route.userId,
+                                otherUsername = route.username,
+                                messages = container.messagesRepository,
+                                session = container.authRepository.session,
+                                networkStatus = container.connectivity.status,
+                            ),
+                        ),
+                        onBack = { navController.navigateUp() },
+                        onOpenProfile = { openUser(route.userId) },
+                        onSightingClick = openSighting,
+                    )
+                }
+                composable<ShareSightingDestination> { entry ->
+                    val route = entry.toRoute<ShareSightingDestination>()
+                    ShareSightingRoute(
+                        viewModel = viewModel(
+                            factory = ShareSightingViewModel.factory(
+                                sightingId = route.sightingId,
+                                users = container.userRepository,
+                                messages = container.messagesRepository,
+                                session = container.authRepository.session,
+                            ),
+                        ),
+                        sightingTitle = route.title,
+                        onDone = { navController.navigateUp() },
+                    )
+                }
+                composable<ActivityDestination> {
+                    NotificationsRoute(
+                        viewModel = viewModel(
+                            factory = NotificationsViewModel.factory(
+                                repository = container.notificationsRepository,
+                                networkStatus = container.connectivity.status,
+                                onInboxChanged = refreshInbox,
+                            ),
+                        ),
+                        onOpen = { link ->
+                            when (link) {
+                                is DeepLink.OpenSighting -> openSighting(link.sightingId)
+                                is DeepLink.OpenUser -> openUser(link.userId)
+                                is DeepLink.OpenChat -> openChat(link.userId, link.username)
+                                DeepLink.OpenActivity -> Unit
+                            }
+                        },
+                    )
+                }
+
+                // --- auth -------------------------------------------------------------------------
+                composable<LoginDestination> {
+                    LoginRoute(
+                        viewModel = viewModel(factory = LoginViewModel.factory(container.authRepository)),
+                        onLoggedIn = { navController.popBackStack() },
+                        onCreateAccount = { navController.navigate(RegisterDestination) },
+                        onContinueAsVisitor = { navController.popBackStack() },
+                    )
+                }
+                composable<RegisterDestination> {
+                    RegisterRoute(
+                        viewModel = viewModel(factory = RegisterViewModel.factory(container.authRepository)),
+                        // Leave both auth screens and land on the (now personalised) feed.
+                        onRegistered = { navController.popBackStack(FeedDestination, inclusive = false) },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun TabIcon(item: TopLevelItem, count: Int) {
+    BadgedBox(badge = { if (count > 0) Badge { Text(if (count > 99) "99+" else count.toString()) } }) {
+        Icon(item.icon, contentDescription = null)
     }
 }
 

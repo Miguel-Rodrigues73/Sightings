@@ -1,5 +1,8 @@
 package pt.sightings.feature.profile
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +29,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,12 +37,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.UserSummary
 import pt.sightings.core.ui.components.Avatar
@@ -116,7 +125,7 @@ private fun UserRow(user: UserSummary, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Avatar(user.username)
+        Avatar(user.username, userId = user.id)
         Column(modifier = Modifier.weight(1f)) {
             Text("@" + user.username, style = MaterialTheme.typography.titleSmall)
             if (user.bio.isNotBlank()) {
@@ -143,6 +152,23 @@ fun EditProfileRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.isDone) { if (state.isDone) onDone() }
+
+    // The system photo picker: no storage permission needed. The file is read off the main
+    // thread and uploaded as-is (the server fixes rotation and crops it to a square).
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val resolver = context.contentResolver
+                val bytes = withContext(Dispatchers.IO) {
+                    runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                }
+                if (bytes != null) viewModel.onPhotoPicked(bytes, resolver.getType(uri) ?: "image/jpeg")
+            }
+        }
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.edit_profile_title)) },
@@ -171,6 +197,23 @@ fun EditProfileRoute(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Avatar(state.username, size = 88.dp, userId = state.userId)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (state.isPhotoBusy) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    } else {
+                        OutlinedButton(
+                            onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        ) {
+                            Text(stringResource(R.string.action_change_photo))
+                        }
+                        TextButton(onClick = viewModel::onRemovePhoto) {
+                            Text(stringResource(R.string.action_remove_photo))
+                        }
+                    }
+                }
+            }
             OutlinedTextField(
                 value = state.bio,
                 onValueChange = viewModel::onBioChange,

@@ -1,5 +1,6 @@
 import bcrypt
-from fastapi import BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import func
 from sqlmodel import Session, col, delete, select
 
@@ -8,6 +9,7 @@ from common.auth import CurrentUser, create_token, optional_user, require_intern
 from common.clients import notify
 from common.db import as_utc, get_session
 
+from .avatars import avatar_path, delete_avatar, save_avatar
 from .models import Follow, User, UserInterest
 from .schemas import (
     AuthOut,
@@ -139,6 +141,26 @@ def search_users(
     if q:
         statement = statement.where(col(User.username).ilike(f"%{q}%"))
     return [UserSummary(id=u.id, username=u.username, bio=u.bio) for u in session.exec(statement)]
+
+
+@app.put("/users/me/avatar", status_code=204, tags=["users"])
+async def upload_avatar(photo: UploadFile = File(...), me: CurrentUser = Depends(require_user)) -> None:
+    """Sets your profile photo (cropped to a square)."""
+    await save_avatar(me.id, photo)
+
+
+@app.delete("/users/me/avatar", status_code=204, tags=["users"])
+def remove_avatar(me: CurrentUser = Depends(require_user)) -> None:
+    delete_avatar(me.id)
+
+
+@app.get("/users/{user_id}/avatar", tags=["users"], responses={404: {"description": "No photo: show initials"}})
+def get_avatar(user_id: int) -> FileResponse:
+    """A user's profile photo. Cached by the app for a minute, so a new photo shows up quickly."""
+    path = avatar_path(user_id)
+    if not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No profile photo")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=60"})
 
 
 @app.get("/users/{user_id}", response_model=UserOut, tags=["users"])

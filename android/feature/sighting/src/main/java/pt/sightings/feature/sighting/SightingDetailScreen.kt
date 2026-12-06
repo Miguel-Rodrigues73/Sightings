@@ -65,6 +65,7 @@ import pt.sightings.core.data.model.Comment
 import pt.sightings.core.data.model.Engagement
 import pt.sightings.core.data.model.Sighting
 import pt.sightings.core.data.model.SightingSource
+import pt.sightings.core.ui.components.Avatar
 import pt.sightings.core.ui.components.EmptyState
 import pt.sightings.core.ui.components.ErrorBanner
 import pt.sightings.core.ui.components.LoadingState
@@ -294,6 +295,12 @@ private fun Header(sighting: Sighting, onAuthorClick: (Long) -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Avatar(
+                sighting.authorUsername,
+                size = 24.dp,
+                userId = sighting.authorId,
+                modifier = Modifier.padding(end = 6.dp).clickable { onAuthorClick(sighting.authorId) },
+            )
             Text(
                 "@" + sighting.authorUsername,
                 style = MaterialTheme.typography.bodyMedium,
@@ -437,6 +444,12 @@ private fun CommentRow(comment: Comment, canDelete: Boolean, onDelete: () -> Uni
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.Top,
     ) {
+        Avatar(
+            comment.authorUsername,
+            size = 32.dp,
+            userId = comment.authorId,
+            modifier = Modifier.padding(top = 2.dp, end = 10.dp).clickable(onClick = onAuthorClick),
+        )
         Column(modifier = Modifier.weight(1f)) {
             Row {
                 Text(

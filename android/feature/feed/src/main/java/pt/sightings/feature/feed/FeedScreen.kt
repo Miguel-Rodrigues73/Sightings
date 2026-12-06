@@ -4,17 +4,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -34,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -45,6 +50,7 @@ import pt.sightings.core.ui.components.EmptyState
 import pt.sightings.core.ui.components.ErrorBanner
 import pt.sightings.core.ui.components.OfflineBanner
 import pt.sightings.core.ui.components.SightingCard
+import pt.sightings.core.ui.isCompactHeight
 import pt.sightings.core.ui.labelRes
 import pt.sightings.core.ui.messageRes
 import pt.sightings.core.ui.theme.SightingsTheme
@@ -87,8 +93,11 @@ fun FeedScreen(
 ) {
     // One scroll position per tab. Changing filters jumps Explore to the top, but coming back
     // from a sighting keeps the position (the handled signal survives leaving the screen).
-    val forYouListState = rememberLazyListState()
-    val exploreListState = rememberLazyListState()
+    val forYouListState = rememberLazyGridState()
+    val exploreListState = rememberLazyGridState()
+    // Phone held sideways: no title bar ("Find people" moves next to the tabs), so the list
+    // keeps most of the little height there is.
+    val compact = isCompactHeight()
     var handledScrollSignal by rememberSaveable { mutableIntStateOf(state.scrollToTopSignal) }
     LaunchedEffect(state.scrollToTopSignal) {
         if (state.scrollToTopSignal != handledScrollSignal) {
@@ -98,47 +107,61 @@ fun FeedScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.feed_title)) },
-            actions = {
-                TextButton(onClick = onFindPeople) {
-                    Icon(Icons.Default.Search, contentDescription = null)
-                    Text(stringResource(R.string.action_find_people), modifier = Modifier.padding(start = 4.dp))
+        if (!compact) {
+            TopAppBar(
+                title = { Text(stringResource(R.string.feed_title)) },
+                actions = {
+                    TextButton(onClick = onFindPeople) {
+                        Icon(Icons.Default.Search, contentDescription = null)
+                        Text(stringResource(R.string.action_find_people), modifier = Modifier.padding(start = 4.dp))
+                    }
+                },
+                windowInsets = WindowInsets(0, 0, 0, 0), // the app Scaffold already handles insets
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TabRow(selectedTabIndex = state.tab.ordinal, modifier = Modifier.weight(1f)) {
+                Tab(
+                    selected = state.tab == FeedTab.FOR_YOU,
+                    onClick = { onTabSelected(FeedTab.FOR_YOU) },
+                    text = { Text(stringResource(if (state.isLoggedIn) R.string.tab_for_you else R.string.tab_popular)) },
+                )
+                Tab(
+                    selected = state.tab == FeedTab.EXPLORE,
+                    onClick = { onTabSelected(FeedTab.EXPLORE) },
+                    text = { Text(stringResource(R.string.tab_explore)) },
+                )
+            }
+            if (compact) {
+                IconButton(onClick = onFindPeople) {
+                    Icon(Icons.Default.Person, contentDescription = stringResource(R.string.action_find_people))
                 }
-            },
-            windowInsets = WindowInsets(0, 0, 0, 0), // the app Scaffold already handles insets
-        )
-        TabRow(selectedTabIndex = state.tab.ordinal) {
-            Tab(
-                selected = state.tab == FeedTab.FOR_YOU,
-                onClick = { onTabSelected(FeedTab.FOR_YOU) },
-                text = { Text(stringResource(if (state.isLoggedIn) R.string.tab_for_you else R.string.tab_popular)) },
-            )
-            Tab(
-                selected = state.tab == FeedTab.EXPLORE,
-                onClick = { onTabSelected(FeedTab.EXPLORE) },
-                text = { Text(stringResource(R.string.tab_explore)) },
-            )
+            }
         }
         if (!state.isOnline) OfflineBanner()
         state.error?.let { ErrorBanner(stringResource(it.messageRes()), onRetry = onRefresh) }
-        if (state.tab == FeedTab.EXPLORE) {
-            ExploreFilters(state.filters, onQueryChange, onCategorySelected, onSortSelected)
-        }
-
         PullToRefreshBox(
             isRefreshing = state.isRefreshing,
             onRefresh = onRefresh,
             modifier = Modifier.weight(1f),
         ) {
-            LazyColumn(
+            // One column on a phone held upright, two or more when the screen is wide.
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 320.dp),
                 state = if (state.tab == FeedTab.FOR_YOU) forYouListState else exploreListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // The filters scroll away with the list, so they never block it (landscape).
+                if (state.tab == FeedTab.EXPLORE) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        ExploreFilters(state.filters, onQueryChange, onCategorySelected, onSortSelected)
+                    }
+                }
                 if (state.tab == FeedTab.FOR_YOU && !state.isPersonalized) {
-                    item {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(
                             stringResource(if (state.isLoggedIn) R.string.feed_hint_not_personalized else R.string.feed_hint_visitor),
                             style = MaterialTheme.typography.bodySmall,
@@ -147,7 +170,7 @@ fun FeedScreen(
                     }
                 }
                 if (state.items.isEmpty() && !state.isRefreshing) {
-                    item {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(Modifier.fillMaxWidth().padding(top = 48.dp)) {
                             EmptyState(
                                 stringResource(
@@ -160,7 +183,8 @@ fun FeedScreen(
                 }
                 // No item keys on purpose: when the order changes, the list keeps its index (top)
                 // instead of following the post you were looking at.
-                items(state.items) { sighting ->
+                items(state.items.size) { index ->
+                    val sighting = state.items[index]
                     SightingCard(sighting, onClick = { onSightingClick(sighting.id) })
                 }
             }
@@ -175,10 +199,7 @@ private fun ExploreFilters(
     onCategorySelected: (Category?) -> Unit,
     onSortSelected: (SortOrder) -> Unit,
 ) {
-    Column(
-        modifier = Modifier.padding(top = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = filters.query,
             onValueChange = onQueryChange,
@@ -192,11 +213,10 @@ private fun ExploreFilters(
                 }
             },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
         )
         // Category filter.
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
@@ -216,7 +236,6 @@ private fun ExploreFilters(
         }
         // Sort order: always visible, one tap (no popup menu).
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(SortOrder.entries) { order ->

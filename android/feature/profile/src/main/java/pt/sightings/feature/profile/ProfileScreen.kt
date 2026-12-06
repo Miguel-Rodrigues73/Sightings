@@ -198,7 +198,7 @@ private fun ProfileHeader(
     val resources = LocalContext.current.resources
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Avatar(user.username, size = 64.dp)
+            Avatar(user.username, size = 64.dp, userId = user.id)
             Column(modifier = Modifier.weight(1f)) {
                 Text("@" + user.username, style = MaterialTheme.typography.titleLarge)
                 Text(
