@@ -38,6 +38,7 @@ internal fun SightingDto.toEntity(baseUrl: String) = SightingEntity(
     ratingCount = ratingCount,
     ratingAvg = ratingAvg,
     popularity = popularity,
+    audioUrl = audioUrl?.let { absoluteUrl(baseUrl, it) },
 )
 
 internal fun SightingEntity.toDomain() = Sighting(
@@ -63,6 +64,7 @@ internal fun SightingEntity.toDomain() = Sighting(
     ratingCount = ratingCount,
     ratingAvg = ratingAvg,
     popularity = popularity,
+    audioUrl = audioUrl,
 )
 
 internal fun UserDto.toDomain() = User(

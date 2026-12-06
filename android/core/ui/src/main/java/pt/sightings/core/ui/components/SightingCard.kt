@@ -65,11 +65,11 @@ fun SightingCard(
                 color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
             ) {
+                val sourceLabel = stringResource(
+                    if (sighting.source == SightingSource.LIVE) R.string.source_live else R.string.source_imported,
+                )
                 Text(
-                    stringResource(
-                        if (sighting.source == SightingSource.LIVE) R.string.source_live
-                        else R.string.source_imported,
-                    ),
+                    if (sighting.audioUrl != null) stringResource(R.string.source_with_sound, sourceLabel) else sourceLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),

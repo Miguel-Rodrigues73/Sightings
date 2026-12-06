@@ -12,7 +12,7 @@ from common.clients import internal_get, notify
 from common.config import CATEGORIES, USERS_URL
 from common.db import as_utc, get_session, utcnow
 
-from .media import MEDIA_DIR, delete_files, ensure_media_dir, save_photo
+from .media import MEDIA_DIR, delete_files, ensure_media_dir, save_audio, save_photo
 from .models import Sighting
 from .schemas import (
     CategoryOut,
@@ -82,6 +82,7 @@ def to_out(s: Sighting) -> SightingOut:
         source=Source(s.source),
         photo_url=f"/media/{s.photo_path}",
         thumb_url=f"/media/{s.thumb_path}",
+        audio_url=f"/media/{s.audio_path}" if s.audio_path else None,
         latitude=s.latitude,
         longitude=s.longitude,
         heading_deg=s.heading_deg,
@@ -158,6 +159,7 @@ def list_sightings(
 async def create_sighting(
     background: BackgroundTasks,
     photo: UploadFile = File(...),
+    audio: UploadFile | None = File(default=None, description="Optional sound recorded with the microphone"),
     title: str = Form(..., min_length=1, max_length=80),
     description: str = Form(default="", max_length=1000),
     category: str = Form(...),
@@ -176,6 +178,11 @@ async def create_sighting(
     if not title.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Title is empty")
     photo_name, thumb_name = await save_photo(photo)
+    try:
+        audio_name = await save_audio(audio) if audio is not None else None
+    except HTTPException:
+        delete_files(photo_name, thumb_name)  # don't leave an orphan photo behind
+        raise
     sighting = Sighting(
         author_id=me.id,
         author_username=me.username,
@@ -185,6 +192,7 @@ async def create_sighting(
         source=source.value,
         photo_path=photo_name,
         thumb_path=thumb_name,
+        audio_path=audio_name,
         latitude=latitude,
         longitude=longitude,
         heading_deg=heading_deg,
@@ -220,7 +228,7 @@ def delete_sighting(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the author can delete a sighting")
     session.delete(sighting)
     session.commit()
-    delete_files(sighting.photo_path, sighting.thumb_path)
+    delete_files(sighting.photo_path, sighting.thumb_path, sighting.audio_path)
 
 
 @app.post("/sightings/{sighting_id}/views", status_code=204, tags=["sightings"])

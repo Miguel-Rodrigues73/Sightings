@@ -56,6 +56,7 @@ import pt.sightings.feature.auth.LoginRoute
 import pt.sightings.feature.capture.CaptureRoute
 import pt.sightings.feature.capture.CaptureViewModel
 import pt.sightings.feature.capture.FieldSensors
+import pt.sightings.feature.capture.MicRecorder
 import pt.sightings.feature.auth.LoginViewModel
 import pt.sightings.feature.auth.RegisterRoute
 import pt.sightings.feature.auth.RegisterViewModel
@@ -268,6 +269,7 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                 composable<CaptureDestination> {
                     val appContext = LocalContext.current.applicationContext
                     val sensors = remember { FieldSensors(appContext) }
+                    val recorder = remember { MicRecorder(appContext) }
                     CaptureRoute(
                         viewModel = viewModel(
                             factory = CaptureViewModel.factory(
@@ -275,6 +277,7 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                                 sensors = sensors,
                                 locationReader = container.locationReader,
                                 networkStatus = container.connectivity.status,
+                                recorder = recorder,
                             ),
                         ),
                     )

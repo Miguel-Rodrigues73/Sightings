@@ -89,6 +89,8 @@ interface SightingsApi {
     @POST("api/sightings")
     suspend fun create(
         @Part photo: MultipartBody.Part,
+        /** Optional recorded sound; Retrofit leaves a null part out. */
+        @Part audio: MultipartBody.Part?,
         @PartMap fields: Map<String, @JvmSuppressWildcards RequestBody>,
     ): SightingDto
 }

@@ -141,7 +141,7 @@ endpoint, so sorting never needs a cross-service join.
 |---|---|---|
 | GET | `/api/categories` | category list |
 | GET | `/api/sightings?q=&category=&author_id=&sort=&lat=&lng=&page=&size=` | search / browse; `sort=nearby` needs `lat`, `lng` (closest first, only sightings with a location) |
-| POST | `/api/sightings` 🔒 | multipart: `photo` file + form fields → created sighting |
+| POST | `/api/sightings` 🔒 | multipart: `photo` file + form fields → created sighting; optional `audio` part (sound recorded with the microphone, ≤ 5 MB, returned as `audio_url`) |
 | GET | `/api/sightings/{id}` | details |
 | DELETE | `/api/sightings/{id}` 🔒 | author only |
 | POST | `/api/sightings/{id}/views` | register a view |

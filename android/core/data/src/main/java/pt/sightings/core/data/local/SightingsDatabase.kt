@@ -40,6 +40,7 @@ data class SightingEntity(
     val ratingCount: Int,
     val ratingAvg: Double,
     val popularity: Int,
+    val audioUrl: String? = null,
 )
 
 /** Order of the server-ranked "For you" / "Popular" feed, which can't be recomputed locally. */
@@ -164,6 +165,8 @@ data class PendingUploadEntity(
     val state: String,
     val attempts: Int = 0,
     val lastError: String? = null,
+    /** Private copy of the recorded sound, if any. */
+    val audioPath: String? = null,
 )
 
 @Dao
@@ -193,11 +196,11 @@ interface UploadDao {
 
 @Database(
     entities = [SightingEntity::class, ForYouEntryEntity::class, PendingUploadEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    // v2 only adds the pending_uploads table: Room generates the migration from the exported
-    // v1 schema (core/data/schemas), so cached data and the session survive the update.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // v2 added the pending_uploads table, v3 the optional sound columns. Room generates each
+    // migration from the exported schemas (core/data/schemas), so cached data survives updates.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class SightingsDatabase : RoomDatabase() {
     abstract fun sightingDao(): SightingDao

@@ -20,9 +20,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +40,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -64,14 +65,16 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import java.io.File
+import java.util.Locale
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.PendingUpload
 import pt.sightings.core.data.model.SightingSource
 import pt.sightings.core.data.model.UploadState
 import pt.sightings.core.ui.components.OfflineBanner
+import pt.sightings.core.ui.components.SoundPlayer
+import pt.sightings.core.ui.components.formatClock
 import pt.sightings.core.ui.labelRes
-import java.io.File
-import java.util.Locale
 
 private val LOCATION_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -92,6 +95,9 @@ fun CaptureRoute(viewModel: CaptureViewModel, modifier: Modifier = Modifier) {
     }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         viewModel.publish() // publish whatever the answer: notifications are optional
+    }
+    val microphoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.onStartRecording() else viewModel.onMicrophoneDenied()
     }
 
     // Sensors run only while this screen is visible (registered on start, removed on stop).
@@ -160,6 +166,13 @@ fun CaptureRoute(viewModel: CaptureViewModel, modifier: Modifier = Modifier) {
         onRetryUpload = viewModel::retryUpload,
         onDiscardUpload = viewModel::discardUpload,
         onDiscardDraft = viewModel::discardDraft,
+        onRecordSound = {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            if (granted) viewModel.onStartRecording() else microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        },
+        onStopRecording = viewModel::onStopRecording,
+        onRemoveSound = viewModel::onRemoveSound,
         onMessageShown = viewModel::onMessageShown,
         modifier = modifier,
     )
@@ -180,6 +193,9 @@ fun CaptureScreen(
     onRetryUpload: (Long) -> Unit,
     onDiscardUpload: (Long) -> Unit,
     onDiscardDraft: () -> Unit,
+    onRecordSound: () -> Unit,
+    onStopRecording: () -> Unit,
+    onRemoveSound: () -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -227,6 +243,8 @@ fun CaptureScreen(
                         when (message) {
                             CaptureMessage.PUBLISH_FAILED -> R.string.capture_publish_failed
                             CaptureMessage.CAMERA_UNAVAILABLE -> R.string.capture_no_camera
+                            CaptureMessage.MICROPHONE_UNAVAILABLE -> R.string.capture_sound_mic_busy
+                            CaptureMessage.MICROPHONE_DENIED -> R.string.capture_sound_denied
                         },
                     ),
                     isWarning = true,
@@ -269,6 +287,7 @@ fun CaptureScreen(
                     }
                 }
                 RecordedData(state)
+                if (state.canRecordSound) SoundSection(state, onRecordSound, onStopRecording, onRemoveSound)
 
                 // --- details ---
                 OutlinedTextField(
@@ -369,6 +388,59 @@ private fun LiveFieldData(state: CaptureUiState, onAllowLocation: () -> Unit, on
 }
 
 /** What will actually be stored with this sighting. */
+@Composable
+private fun SoundSection(
+    state: CaptureUiState,
+    onRecord: () -> Unit,
+    onStop: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Card {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.capture_sound_title), style = MaterialTheme.typography.titleSmall)
+            val sound = state.soundPath
+            when {
+                state.isRecording -> {
+                    Text(
+                        stringResource(
+                            R.string.capture_sound_recording,
+                            formatClock(state.recordingMillis),
+                            formatClock(CaptureViewModel.MAX_RECORDING_MS),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    // Live microphone level: shows the hardware is really listening.
+                    LinearProgressIndicator(progress = { state.soundLevel.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                    Button(onClick = onStop, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.capture_sound_stop))
+                    }
+                }
+                sound != null -> {
+                    SoundPlayer(sound, knownDurationMillis = state.soundDurationMillis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onRecord, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.capture_sound_again))
+                        }
+                        OutlinedButton(onClick = onRemove, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.capture_sound_remove))
+                        }
+                    }
+                }
+                else -> {
+                    Text(
+                        stringResource(R.string.capture_sound_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(onClick = onRecord, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.capture_sound_record))
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun RecordedData(state: CaptureUiState) {
     val data = state.fieldData ?: return

@@ -98,3 +98,48 @@ def test_nearby_sort():
         page = client.get("/sightings", params={"sort": "nearby", "lat": here[0], "lng": here[1]}).json()
         titles = [s["title"] for s in page["items"] if s["title"].split(":")[0] in ("Far", "Near", "Nearest", "No location")]
         assert titles == ["Nearest: Clerigos pigeon", "Near: Serralves owl", "Far: Lisbon gull"]
+
+
+def test_sound_recording():
+    from app.media import MEDIA_DIR
+
+    sound = b"\x00\x00\x00\x18ftypM4A " + b"\x00" * 2000  # an .m4a header and some bytes
+    with TestClient(app) as client:
+        files = {"photo": ("p.jpg", jpeg_bytes(), "image/jpeg"), "audio": ("song.m4a", sound, "audio/mp4")}
+        data = {"title": "Blackbird singing", "category": "BIRD", "source": "LIVE"}
+        created = client.post("/sightings", data=data, files=files, headers=ANA)
+        assert created.status_code == 201, created.text
+        audio_url = created.json()["audio_url"]
+        assert audio_url.endswith(".m4a")
+        assert client.get(audio_url).content == sound  # served like the photos
+
+        # no sound: audio_url is null
+        assert post_sighting(client, ANA, "Silent fern")["audio_url"] is None
+
+        # not a sound file: rejected, and the photo isn't left behind
+        before = set(MEDIA_DIR.iterdir())
+        files = {"photo": ("p.jpg", jpeg_bytes(), "image/jpeg"), "audio": ("notes.txt", b"hello", "text/plain")}
+        assert client.post("/sightings", data=data, files=files, headers=ANA).status_code == 422
+        assert set(MEDIA_DIR.iterdir()) == before
+
+        # deleting the sighting deletes the sound too
+        name = audio_url.rsplit("/", 1)[1]
+        assert client.delete(f"/sightings/{created.json()['id']}", headers=ANA).status_code == 204
+        assert not (MEDIA_DIR / name).exists()
+
+
+def test_new_optional_column_is_added_to_an_old_database(tmp_path):
+    from sqlalchemy import create_engine, inspect, text
+
+    from common.db import add_missing_optional_columns
+
+    old = create_engine(f"sqlite:///{tmp_path}/old.db")
+    with old.begin() as conn:  # a sightings table from before sounds existed
+        conn.execute(text("CREATE TABLE sightings (id INTEGER PRIMARY KEY, title VARCHAR NOT NULL, photo_path VARCHAR)"))
+        conn.execute(text("INSERT INTO sightings (id, title, photo_path) VALUES (1, 'Robin', 'a.jpg')"))
+    added = add_missing_optional_columns(old)
+    assert "sightings.audio_path" in added
+    assert "audio_path" in {c["name"] for c in inspect(old).get_columns("sightings")}
+    with old.connect() as conn:  # existing rows are kept, with no sound
+        assert conn.execute(text("SELECT title, audio_path FROM sightings")).one() == ("Robin", None)
+    assert add_missing_optional_columns(old) == []  # running again changes nothing

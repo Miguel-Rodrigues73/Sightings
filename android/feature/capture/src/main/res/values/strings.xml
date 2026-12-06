@@ -23,6 +23,15 @@
     <string name="capture_sources_hint">Photos taken here are tagged \"Live\" and keep the field data above. Gallery photos are tagged \"Imported\" and have no field data.</string>
     <string name="capture_preview">Photo preview</string>
     <string name="capture_retake">Retake</string>
+    <string name="capture_sound_title">Sound (optional)</string>
+    <string name="capture_sound_hint">Record what you hear, like a bird song, with the phone\'s microphone (up to 30 s).</string>
+    <string name="capture_sound_record">Record a sound</string>
+    <string name="capture_sound_recording">Recording… %1$s / %2$s</string>
+    <string name="capture_sound_stop">Stop</string>
+    <string name="capture_sound_again">Record again</string>
+    <string name="capture_sound_remove">Remove sound</string>
+    <string name="capture_sound_mic_busy">The microphone can\'t be used right now (another app may be using it).</string>
+    <string name="capture_sound_denied">Recording needs the microphone permission. You can still publish without a sound.</string>
     <string name="capture_discard">Discard</string>
     <string name="capture_discard_title">Discard this sighting?</string>
     <string name="capture_discard_text">The photo, its field data and everything you typed will be cleared.</string>

@@ -75,6 +75,10 @@ class OfflineFirstUploadRepository(
                 requireNotNull(input) { "Photo not readable" }
                 target.outputStream().use { output -> input.copyTo(output) }
             }
+            // The recording lives in the cache, which Android may clear: keep our own copy too.
+            val audio = draft.audioPath?.let(::File)?.takeIf { it.exists() && it.length() > 0 }?.let { recording ->
+                File(uploadsDir, "${target.nameWithoutExtension}.m4a").also { recording.copyTo(it, overwrite = true) }
+            }
             val id = uploadDao.insert(
                 PendingUploadEntity(
                     title = draft.title.trim(),
@@ -90,6 +94,7 @@ class OfflineFirstUploadRepository(
                     takenAt = draft.takenAtMillis,
                     createdAt = System.currentTimeMillis(),
                     state = UploadState.QUEUED.name,
+                    audioPath = audio?.absolutePath,
                 ),
             )
             UploadScheduler.schedule(context)
@@ -103,7 +108,10 @@ class OfflineFirstUploadRepository(
     }
 
     override suspend fun discard(id: Long) = withContext(ioDispatcher) {
-        uploadDao.get(id)?.let { File(it.photoPath).delete() }
+        uploadDao.get(id)?.let { row ->
+            File(row.photoPath).delete()
+            row.audioPath?.let { File(it).delete() }
+        }
         uploadDao.delete(id)
     }
 
@@ -118,11 +126,14 @@ class OfflineFirstUploadRepository(
             }
             uploadDao.setState(item.id, UploadState.UPLOADING.name, addAttempt = 1, error = null)
             try {
-                val created = api.create(photoPart(photo), fields(item))
+                // A missing sound file doesn't block the sighting: it's published without it.
+                val audio = item.audioPath?.let(::File)?.takeIf { it.exists() }
+                val created = api.create(photoPart(photo), audio?.let(::audioPart), fields(item))
                 // Show it in the feeds right away, without waiting for a refresh.
                 sightingDao.upsertAll(listOf(created.toEntity(baseUrl)))
                 uploadDao.delete(item.id)
                 photo.delete()
+                audio?.delete()
                 published += item.title
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) {
@@ -151,6 +162,9 @@ class OfflineFirstUploadRepository(
     private fun photoPart(photo: File): MultipartBody.Part =
         MultipartBody.Part.createFormData("photo", photo.name, photo.asRequestBody("image/jpeg".toMediaType()))
 
+    private fun audioPart(audio: File): MultipartBody.Part =
+        MultipartBody.Part.createFormData("audio", audio.name, audio.asRequestBody("audio/mp4".toMediaType()))
+
     private fun fields(item: PendingUploadEntity): Map<String, RequestBody> = buildMap {
         fun put(name: String, value: Any?) {
             if (value != null) this[name] = value.toString().toRequestBody("text/plain".toMediaType())
@@ -176,5 +190,6 @@ class OfflineFirstUploadRepository(
         attempts = attempts,
         lastError = lastError,
         createdAtMillis = createdAt,
+        hasAudio = audioPath != null,
     )
 }

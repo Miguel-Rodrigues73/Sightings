@@ -33,6 +33,7 @@ class SightingOut(BaseModel):
     source: Source
     photo_url: str  # relative to the gateway, e.g. /media/abc.jpg
     thumb_url: str
+    audio_url: str | None = None  # a recorded sound, if any
     latitude: float | None
     longitude: float | None
     heading_deg: float | None

@@ -5,12 +5,15 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import java.io.File
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import pt.sightings.core.data.location.LocationReader
 import pt.sightings.core.data.model.Category
@@ -33,7 +36,7 @@ data class FieldData(
 
 enum class LocationStatus { NO_PERMISSION, LOCATING, FOUND, UNAVAILABLE }
 
-enum class CaptureMessage { PUBLISH_FAILED, CAMERA_UNAVAILABLE }
+enum class CaptureMessage { PUBLISH_FAILED, CAMERA_UNAVAILABLE, MICROPHONE_UNAVAILABLE, MICROPHONE_DENIED }
 
 data class CaptureUiState(
     val photoUri: String? = null,
@@ -49,6 +52,15 @@ data class CaptureUiState(
     /** What will be saved: frozen at capture time (live) or empty (imported). */
     val fieldData: FieldData? = null,
     val pending: List<PendingUpload> = emptyList(),
+    // --- optional sound, recorded with the microphone ---
+    val canRecordSound: Boolean = false,
+    val isRecording: Boolean = false,
+    val recordingMillis: Long = 0,
+    /** Loudness 0..1 while recording, for the level meter. */
+    val soundLevel: Float = 0f,
+    /** The kept recording (a file in the app's cache). */
+    val soundPath: String? = null,
+    val soundDurationMillis: Long = 0,
     val isPublishing: Boolean = false,
     val isOnline: Boolean = true,
     /** Title of the sighting just published, for the confirmation card. */
@@ -58,7 +70,8 @@ data class CaptureUiState(
     val lastPublishedSeenInQueue: Boolean = false,
     val message: CaptureMessage? = null,
 ) {
-    val canPublish: Boolean get() = photoUri != null && title.isNotBlank() && category != null && !isPublishing
+    val canPublish: Boolean
+        get() = photoUri != null && title.isNotBlank() && category != null && !isPublishing && !isRecording
 
     /** The confirmation card switches to "Published ✓" when the upload has finished. */
     val isLastPublishedLive: Boolean
@@ -70,9 +83,13 @@ class CaptureViewModel(
     private val sensors: FieldSensors,
     private val locationReader: LocationReader,
     networkStatus: Flow<NetworkStatus>,
+    private val recorder: SoundRecorder,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(CaptureUiState(availability = sensors.availability))
+    private val _uiState = MutableStateFlow(
+        CaptureUiState(availability = sensors.availability, canRecordSound = recorder.isAvailable),
+    )
+    private var recordingJob: Job? = null
     val uiState: StateFlow<CaptureUiState> = _uiState.asStateFlow()
 
     /** Field data frozen when the shutter was pressed, applied once the camera returns a photo. */
@@ -105,6 +122,7 @@ class CaptureViewModel(
 
     fun onScreenHidden() {
         sensors.stop()
+        if (_uiState.value.isRecording) onStopRecording() // keep what was recorded so far
     }
 
     fun onLocationPermissionResult(granted: Boolean) {
@@ -180,12 +198,63 @@ class CaptureViewModel(
 
     fun onMessageShown() = _uiState.update { it.copy(message = null) }
 
+    // --- sound ---------------------------------------------------------------------------------
+
+    /** Called once the screen has the microphone permission. */
+    fun onStartRecording() {
+        if (_uiState.value.isRecording) return
+        if (!recorder.start()) {
+            _uiState.update { it.copy(message = CaptureMessage.MICROPHONE_UNAVAILABLE) }
+            return
+        }
+        _uiState.value.soundPath?.let { File(it).delete() } // replaced by the new recording
+        _uiState.update { it.copy(isRecording = true, recordingMillis = 0, soundLevel = 0f, soundPath = null) }
+        recordingJob = viewModelScope.launch {
+            var elapsed = 0L
+            while (isActive) {
+                delay(TICK_MS)
+                elapsed += TICK_MS
+                _uiState.update { it.copy(recordingMillis = elapsed, soundLevel = recorder.level()) }
+                if (elapsed >= MAX_RECORDING_MS) {
+                    onStopRecording()
+                    break
+                }
+            }
+        }
+    }
+
+    fun onStopRecording() {
+        if (!_uiState.value.isRecording) return
+        recordingJob?.cancel()
+        recordingJob = null
+        val file = recorder.stop()
+        _uiState.update {
+            it.copy(
+                isRecording = false,
+                soundLevel = 0f,
+                soundPath = file?.absolutePath,
+                soundDurationMillis = if (file != null) it.recordingMillis else 0,
+            )
+        }
+    }
+
+    fun onMicrophoneDenied() = _uiState.update { it.copy(message = CaptureMessage.MICROPHONE_DENIED) }
+
+    fun onRemoveSound() {
+        _uiState.value.soundPath?.let { File(it).delete() }
+        _uiState.update { it.copy(soundPath = null, soundDurationMillis = 0) }
+    }
+
     /** Throws away the photo and everything typed: back to the start of Post. */
     fun discardDraft() {
         frozenAtShutter = null
+        recordingJob?.cancel()
+        recorder.cancel()
+        _uiState.value.soundPath?.let { File(it).delete() }
         _uiState.update {
             CaptureUiState(
                 availability = it.availability,
+                canRecordSound = it.canRecordSound,
                 liveReadings = it.liveReadings,
                 liveLocation = it.liveLocation,
                 locationStatus = it.locationStatus,
@@ -216,12 +285,14 @@ class CaptureViewModel(
                     lightLux = data.lightLux,
                     pressureHpa = data.pressureHpa,
                     takenAtMillis = data.takenAtMillis,
+                    audioPath = state.soundPath,
                 ),
             ).onSuccess { pendingId ->
                 // Saved on the phone: reset the form. The upload continues in the background.
                 _uiState.update {
                     CaptureUiState(
                         availability = it.availability,
+                        canRecordSound = it.canRecordSound,
                         liveReadings = it.liveReadings,
                         liveLocation = it.liveLocation,
                         locationStatus = it.locationStatus,
@@ -248,6 +319,7 @@ class CaptureViewModel(
 
     override fun onCleared() {
         sensors.stop()
+        recorder.cancel()
     }
 
     companion object {
@@ -256,8 +328,12 @@ class CaptureViewModel(
             sensors: FieldSensors,
             locationReader: LocationReader,
             networkStatus: Flow<NetworkStatus>,
+            recorder: SoundRecorder,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { CaptureViewModel(uploads, sensors, locationReader, networkStatus) }
+            initializer { CaptureViewModel(uploads, sensors, locationReader, networkStatus, recorder) }
         }
+
+        const val MAX_RECORDING_MS = 30_000L
+        private const val TICK_MS = 100L
     }
 }

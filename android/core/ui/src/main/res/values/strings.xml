@@ -47,4 +47,8 @@
         <item quantity="one">%d comment</item>
         <item quantity="other">%d comments</item>
     </plurals>
+    <string name="cd_sound_play">Play the sound</string>
+    <string name="cd_sound_retry">Try playing again</string>
+    <string name="sound_unavailable">Can\'t play the sound right now.</string>
+    <string name="source_with_sound">%1$s · sound</string>
 </resources>

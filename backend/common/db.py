@@ -3,7 +3,7 @@ import time
 from collections.abc import Iterator
 from datetime import datetime, timezone
 
-from sqlalchemy import text
+from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -29,11 +29,36 @@ def init_db(retries: int = 30) -> None:
     for attempt in range(1, retries + 1):
         try:
             SQLModel.metadata.create_all(engine)
+            add_missing_optional_columns(engine)
             return
         except OperationalError:
             log.warning("Database not ready (attempt %s/%s), retrying in 1s", attempt, retries)
             time.sleep(1)
     raise RuntimeError("Database unavailable")
+
+
+def add_missing_optional_columns(target: Engine) -> list[str]:
+    """Lightweight schema migration. create_all() makes missing tables but never changes existing
+    ones, so a new optional (nullable) field would be missing from a database created before it.
+    This adds such columns; existing rows get NULL. Anything else (renames, new required
+    fields) still needs a real migration. Returns what it added, e.g. ["sightings.audio_path"]."""
+    inspector = inspect(target)
+    quote = target.dialect.identifier_preparer.quote
+    added = []
+    with target.begin() as conn:
+        for table in SQLModel.metadata.sorted_tables:
+            if not inspector.has_table(table.name):
+                continue
+            existing = {c["name"] for c in inspector.get_columns(table.name)}
+            for column in table.columns:
+                if column.name in existing or not column.nullable or column.primary_key:
+                    continue
+                column_type = column.type.compile(dialect=target.dialect)
+                conn.execute(text(f"ALTER TABLE {quote(table.name)} ADD COLUMN {quote(column.name)} {column_type}"))
+                added.append(f"{table.name}.{column.name}")
+    for name in added:
+        log.info("Added column %s", name)
+    return added
 
 
 def get_session() -> Iterator[Session]:

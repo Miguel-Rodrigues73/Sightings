@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,6 +61,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 import pt.sightings.core.data.model.Comment
 import pt.sightings.core.data.model.Engagement
 import pt.sightings.core.data.model.Sighting
@@ -70,11 +73,9 @@ import pt.sightings.core.ui.components.EmptyState
 import pt.sightings.core.ui.components.ErrorBanner
 import pt.sightings.core.ui.components.LoadingState
 import pt.sightings.core.ui.components.OfflineBanner
+import pt.sightings.core.ui.components.SoundPlayer
 import pt.sightings.core.ui.labelRes
 import pt.sightings.core.ui.messageRes
-import java.text.DateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun SightingDetailRoute(
@@ -223,6 +224,7 @@ private fun DetailContent(
                 onToggleLike = onToggleLike,
             )
         }
+        sighting.audioUrl?.let { url -> item { RecordedSound(url) } }
         item { FieldData(sighting, onOpenMap) }
         item {
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
@@ -385,6 +387,16 @@ private fun Reactions(
 }
 
 /** The sensor data recorded with a live capture: what makes this a *mobile* app. */
+@Composable
+private fun RecordedSound(url: String) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.detail_sound_title), style = MaterialTheme.typography.titleSmall)
+            SoundPlayer(url) // streamed from the server when you press play
+        }
+    }
+}
+
 @Composable
 private fun FieldData(sighting: Sighting, onOpenMap: (Sighting) -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {

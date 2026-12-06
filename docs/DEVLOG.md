@@ -170,3 +170,23 @@ Decisions, problems and fixes during development. Source material for the report
   connection. The card label uses the exact great-circle (haversine) distance.
 - The one-shot location reader moved from `:feature:capture` to `:core:data` (`location/`), shared
   by capture and the feed through `AppContainer`.
+
+### Step 9b — Discard on Post, sound recordings
+- **Discard** (found in testing): once a photo was chosen there was no way back except Retake,
+  and leaving the tab kept the draft. Post now has a Discard action (with a confirmation) that
+  clears the photo, field data and form. Leaving the tab still keeps the draft on purpose.
+- **Sound recordings:** a second kind of live recording with the device's hardware. On Post,
+  "Record a sound" uses the microphone (`MediaRecorder`, AAC in .m4a, mono 44.1 kHz 64 kb/s,
+  30 s maximum, ~240 KB) with a live level meter from `getMaxAmplitude()`; you can play it back,
+  record again or remove it. RECORD_AUDIO is asked only when you tap Record, and the section is
+  hidden on devices without a microphone (`uses-feature … required=false`).
+- The sound travels with the photo through the same offline upload queue (its own copy in app
+  storage, since the cache can be cleared); a missing sound never blocks the sighting.
+- sightings-service stores it unchanged next to the photos (`audio_url`), deletes it with the
+  sighting, and refuses non-audio files without leaving an orphan photo. The sighting page and
+  the Post preview share one `SoundPlayer` (Android `MediaPlayer`, streamed, released when it
+  leaves the screen; offline it says it can't play and offers a retry). Feed cards say "· sound".
+- **Schema changes without losing data:** Room v3 adds the two sound columns with an
+  `AutoMigration(2 → 3)`. On the server, `create_all()` never alters existing tables, so
+  `common.db.add_missing_optional_columns()` now adds new nullable columns at startup (tested
+  against a database created before the change).

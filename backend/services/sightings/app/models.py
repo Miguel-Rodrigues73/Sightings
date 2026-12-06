@@ -18,6 +18,8 @@ class Sighting(SQLModel, table=True):
     source: str = Field(max_length=10)  # LIVE | IMPORTED
     photo_path: str
     thumb_path: str
+    # Optional sound recorded with the phone's microphone (e.g. a bird song), stored as-is.
+    audio_path: str | None = None
 
     # Sensor metadata captured on the device (null for imports or missing hardware).
     latitude: float | None = None

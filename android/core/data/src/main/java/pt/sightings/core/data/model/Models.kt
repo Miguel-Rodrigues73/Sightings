@@ -59,6 +59,8 @@ data class Sighting(
     val ratingCount: Int,
     val ratingAvg: Double,
     val popularity: Int,
+    /** A sound recorded with the microphone (e.g. a bird song), if any. */
+    val audioUrl: String? = null,
 )
 
 data class User(
@@ -112,6 +114,8 @@ data class SightingDraft(
     val lightLux: Double?,
     val pressureHpa: Double?,
     val takenAtMillis: Long,
+    /** Optional sound recorded in the app (a file in the app's cache). */
+    val audioPath: String? = null,
 )
 
 enum class UploadState { QUEUED, UPLOADING, FAILED }
@@ -126,6 +130,7 @@ data class PendingUpload(
     val attempts: Int,
     val lastError: String?,
     val createdAtMillis: Long,
+    val hasAudio: Boolean = false,
 )
 
 data class FavoriteList(

@@ -48,6 +48,7 @@ data class SightingDto(
     val source: String,
     @SerialName("photo_url") val photoUrl: String,
     @SerialName("thumb_url") val thumbUrl: String,
+    @SerialName("audio_url") val audioUrl: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
     @SerialName("heading_deg") val headingDeg: Double? = null,

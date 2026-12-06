@@ -5,6 +5,8 @@
          Android 12+ lets the user grant only approximate location. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Optional sound recordings; asked only when you tap "Record a sound". -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Used when present, never required: the app degrades gracefully without them.
          (No CAMERA permission: photos are taken by the system camera app via an intent.) -->
@@ -13,6 +15,7 @@
     <uses-feature android:name="android.hardware.sensor.compass" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.light" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.barometer" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application>
         <!-- Gives the camera app a temporary, write-only URI to our private cache file. -->

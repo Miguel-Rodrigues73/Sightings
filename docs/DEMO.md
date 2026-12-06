@@ -37,13 +37,16 @@ requirement it shows.
 
 1. Post → take a photo: the screen shows live compass heading, light, pressure and GPS; the
    values freeze at the shutter. *Publishing from live data using device hardware.*
-2. Publish. Then import a gallery photo: it is labelled Imported and has no field data.
+2. Tap **Record a sound** and record a few seconds (the level meter moves with your voice), then
+   play it back. *A second live recording with device hardware (microphone).*
+3. Publish. Open it from the feed: the card says "Live · sound" and the page plays the recording.
+4. Import a gallery photo: it is labelled Imported and has no field data.
    *Publishing from local data.*
 
 ## 5. Offline (≈1 min)
 
-1. Airplane mode. The feed still shows the cached sightings with an offline banner.
-   *Offline contents, connectivity adaptation.*
+1. Airplane mode. The feed still shows the cached sightings with an offline banner, and
+   Explore → **Nearby** still sorts them by distance. *Offline contents, connectivity adaptation.*
 2. Publish a photo while offline: it waits in the queue. Turn the network back on → it uploads
    by itself and a "Published" notification appears.
 3. Profile → **My statistics** still opens with the saved numbers ("offline, saved …").
