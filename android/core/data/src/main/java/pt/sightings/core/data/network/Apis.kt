@@ -69,6 +69,17 @@ interface SightingsApi {
         @Query("size") size: Int = 30,
     ): SightingPageDto
 
+    /** For the map: located sightings inside a box, most popular first (at most [limit]). */
+    @GET("api/sightings/area")
+    suspend fun area(
+        @Query("south") south: Double,
+        @Query("west") west: Double,
+        @Query("north") north: Double,
+        @Query("east") east: Double,
+        @Query("category") category: String? = null,
+        @Query("limit") limit: Int = 300,
+    ): SightingAreaDto
+
     @GET("api/feed")
     suspend fun feed(
         @Query("page") page: Int = 0,

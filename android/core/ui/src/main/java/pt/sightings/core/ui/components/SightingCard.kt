@@ -116,7 +116,7 @@ fun SightingCard(
 
 /** "350 m away", "1.2 km away", "48 km away". */
 @Composable
-private fun distanceLabel(meters: Double): String = when {
+fun distanceLabel(meters: Double): String = when {
     meters < 1_000 -> stringResource(R.string.distance_m, (meters / 10).roundToInt() * 10)
     meters < 10_000 -> stringResource(R.string.distance_km, String.format(Locale.getDefault(), "%.1f", meters / 1_000))
     else -> stringResource(R.string.distance_km, (meters / 1_000).roundToInt().toString())

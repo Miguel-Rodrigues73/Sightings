@@ -24,6 +24,7 @@ import pt.sightings.core.data.error.ErrorKind
 import pt.sightings.core.data.model.Badge
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.LatLng
+import pt.sightings.core.data.model.MapArea
 import pt.sightings.core.data.model.NetworkStatus
 import pt.sightings.core.data.model.Session
 import pt.sightings.core.data.model.Sighting
@@ -151,6 +152,8 @@ private class FakeSightings : SightingRepository {
     private val cache = MutableStateFlow(emptyList<Sighting>())
     override fun observeExplore(query: String, category: Category?, sort: SortOrder, near: LatLng?): Flow<List<Sighting>> = cache
     override fun observeForYou(): Flow<List<Sighting>> = cache
+    override fun observeInArea(area: MapArea, category: Category?): Flow<List<Sighting>> = cache
+    override suspend fun refreshArea(area: MapArea, category: Category?) = Result.success(false)
     override fun observeSighting(id: Long): Flow<Sighting?> = cache.map { null }
     override fun observeByAuthor(authorId: Long): Flow<List<Sighting>> = cache
     override suspend fun refreshByAuthor(authorId: Long) = Result.success(Unit)

@@ -25,6 +25,7 @@ import pt.sightings.core.data.error.AppException
 import pt.sightings.core.data.error.ErrorKind
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.LatLng
+import pt.sightings.core.data.model.MapArea
 import pt.sightings.core.data.model.NetworkStatus
 import pt.sightings.core.data.model.Session
 import pt.sightings.core.data.model.Sighting
@@ -154,6 +155,10 @@ private class FakeSightingRepository(initial: List<Sighting>) : SightingReposito
         cache.map { list -> list.filter { category == null || it.category == category } }
 
     override fun observeForYou(): Flow<List<Sighting>> = cache
+
+    override fun observeInArea(area: MapArea, category: Category?): Flow<List<Sighting>> = cache
+
+    override suspend fun refreshArea(area: MapArea, category: Category?): Result<Boolean> = Result.success(false)
 
     override fun observeSighting(id: Long): Flow<Sighting?> = cache.map { list -> list.find { it.id == id } }
 

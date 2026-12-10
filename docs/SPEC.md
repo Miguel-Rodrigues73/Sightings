@@ -142,6 +142,7 @@ endpoint, so sorting never needs a cross-service join.
 | GET | `/api/categories` | category list |
 | GET | `/api/sightings?q=&category=&author_id=&sort=&lat=&lng=&page=&size=` | search / browse; `sort=nearby` needs `lat`, `lng` (closest first, only sightings with a location) |
 | POST | `/api/sightings` 🔒 | multipart: `photo` file + form fields → created sighting; optional `audio` part (sound recorded with the microphone, ≤ 5 MB, returned as `audio_url`) |
+| GET | `/api/sightings/area?south=&west=&north=&east=&category=&limit=` | for the map: located sightings inside the box, most popular first, at most 300 (`{items, truncated}`); a box with west > east crosses the 180° meridian |
 | GET | `/api/sightings/{id}` | details |
 | DELETE | `/api/sightings/{id}` 🔒 | author only |
 | POST | `/api/sightings/{id}/views` | register a view |
@@ -215,6 +216,11 @@ type ∈ NEW_SIGHTING | COMMENT | RATING | LIKE | FOLLOW | MESSAGE
 | POST | `/api/notifications/{id}/read` 🔒 | mark one read |
 | POST | `/internal/events` | producers push events (fan-out done by the producer); inbox pruned to 200 per user |
 
+**No flooding:** reactions that can be undone and redone (LIKE, RATING, FOLLOW) are merged: a repeat from the
+same person about the same sighting (or the same follow) within 24 h updates the existing notification's text
+(e.g. the new number of stars) instead of adding one, so no new phone notification either. Comments, messages
+and new sightings are always new content and never merged. The response says `{created, merged}`.
+
 Producers: sightings (new sighting → followers), engagement (comment, rating, like → author),
 users (follow), messages (message or shared sighting → recipient). `actor_id` and
 `sighting_id` let the app open the right screen (chat, profile or sighting).
@@ -256,7 +262,7 @@ depends on is down, its `current` is `null` ("can't check right now") and the re
 
 Kotlin, Jetpack Compose (Material 3), MVVM with unidirectional data flow, Navigation Compose,
 Room, DataStore, Retrofit + kotlinx.serialization, WorkManager, Coil, Fused Location Provider,
-SensorManager. Manual dependency injection through an `AppContainer` (same idea as the labs'
+SensorManager, osmdroid (OpenStreetMap map view: free, no API key). Manual dependency injection through an `AppContainer` (same idea as the labs'
 repository providers and ViewModel factories).
 
 ### Modules
@@ -275,6 +281,7 @@ repository providers and ViewModel factories).
 | `:feature:messages` | conversations, chat, send a sighting to someone |
 | `:feature:notifications` | activity inbox, notification permission |
 | `:feature:dashboard` | My statistics: totals, ratings histogram and monthly history (Canvas bar charts), categories, top sightings, activity given; last copy kept for offline |
+| `:feature:map` | sightings map (osmdroid in Compose): pins for the visible area from the cache then the server, category filter (chips double as the legend), photo pins when zoomed in, my location, card for the tapped pin, directions |
 
 Dependency rule: features depend on `:core:*` only, never on each other; `:app` wires them.
 

@@ -100,6 +100,31 @@ abstract class SightingDao {
         limit: Int,
     ): Flow<List<SightingEntity>>
 
+    /**
+     * The map's pins: located sightings inside the box (which may cross the 180° meridian when
+     * west > east), most popular first, like the server's /sightings/area.
+     */
+    @Query(
+        """
+        SELECT * FROM sightings
+        WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+          AND latitude BETWEEN :south AND :north
+          AND ((:west <= :east AND longitude BETWEEN :west AND :east)
+               OR (:west > :east AND (longitude >= :west OR longitude <= :east)))
+          AND (:category IS NULL OR category = :category)
+        ORDER BY popularity DESC, createdAt DESC
+        LIMIT :limit
+        """,
+    )
+    abstract fun observeInArea(
+        south: Double,
+        west: Double,
+        north: Double,
+        east: Double,
+        category: String?,
+        limit: Int,
+    ): Flow<List<SightingEntity>>
+
     @Query(
         """
         SELECT s.* FROM for_you_feed f

@@ -55,6 +55,13 @@ class SightingPage(BaseModel):
     has_more: bool
 
 
+class SightingArea(BaseModel):
+    """The sightings inside a map area, most popular first."""
+
+    items: list[SightingOut]
+    truncated: bool  # there are more here than were sent: zooming in shows the rest
+
+
 class FeedOut(SightingPage):
     personalized: bool  # False when we fell back to the popular feed
 

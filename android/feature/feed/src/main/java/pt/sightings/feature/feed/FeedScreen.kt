@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
@@ -70,6 +71,7 @@ fun FeedRoute(
     viewModel: FeedViewModel,
     onSightingClick: (Long) -> Unit,
     onFindPeople: () -> Unit,
+    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -102,6 +104,7 @@ fun FeedRoute(
         onRefresh = viewModel::refresh,
         onSightingClick = onSightingClick,
         onFindPeople = onFindPeople,
+        onOpenMap = onOpenMap,
         modifier = modifier,
     )
 }
@@ -118,6 +121,7 @@ fun FeedScreen(
     onRefresh: () -> Unit,
     onSightingClick: (Long) -> Unit,
     onFindPeople: () -> Unit,
+    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // One scroll position per tab. Changing filters jumps Explore to the top, but coming back
@@ -140,6 +144,10 @@ fun FeedScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.feed_title)) },
                 actions = {
+                    TextButton(onClick = onOpenMap) {
+                        Icon(Icons.Default.LocationOn, contentDescription = null)
+                        Text(stringResource(R.string.action_map), modifier = Modifier.padding(start = 4.dp))
+                    }
                     TextButton(onClick = onFindPeople) {
                         Icon(Icons.Default.Search, contentDescription = null)
                         Text(stringResource(R.string.action_find_people), modifier = Modifier.padding(start = 4.dp))
@@ -162,6 +170,9 @@ fun FeedScreen(
                 )
             }
             if (compact) {
+                IconButton(onClick = onOpenMap) {
+                    Icon(Icons.Default.LocationOn, contentDescription = stringResource(R.string.action_map))
+                }
                 IconButton(onClick = onFindPeople) {
                     Icon(Icons.Default.Person, contentDescription = stringResource(R.string.action_find_people))
                 }
@@ -322,7 +333,7 @@ private fun FeedScreenEmptyPreview() {
         FeedScreen(
             state = FeedUiState(tab = FeedTab.EXPLORE, isOnline = false),
             onTabSelected = {}, onQueryChange = {}, onCategorySelected = {}, onSortSelected = {},
-            onRefresh = {}, onSightingClick = {}, onFindPeople = {},
+            onRefresh = {}, onSightingClick = {}, onFindPeople = {}, onOpenMap = {},
         )
     }
 }

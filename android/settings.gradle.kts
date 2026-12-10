@@ -26,5 +26,5 @@ include(":app")
 include(":core:data", ":core:ui")
 include(
     ":feature:auth", ":feature:feed", ":feature:sighting", ":feature:profile", ":feature:capture", ":feature:lists",
-    ":feature:messages", ":feature:notifications", ":feature:dashboard",
+    ":feature:messages", ":feature:notifications", ":feature:dashboard", ":feature:map",
 )

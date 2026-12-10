@@ -3,7 +3,7 @@ from datetime import datetime
 
 from fastapi import BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import Float, case, cast, or_
+from sqlalchemy import Float, and_, case, cast, or_
 from sqlmodel import Session, col, select
 
 from common.app_factory import create_app
@@ -19,6 +19,7 @@ from .schemas import (
     CountersIn,
     FeedOut,
     SightingOut,
+    SightingArea,
     SightingPage,
     SightingRef,
     SortOrder,
@@ -33,6 +34,7 @@ ensure_media_dir()
 app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
 
 MAX_PAGE_SIZE = 50
+MAX_MAP_PINS = 300  # per map area; beyond that the most popular are sent
 FEED_CANDIDATES = 300
 
 # --- ranking -------------------------------------------------------------------------------
@@ -153,6 +155,30 @@ def list_sightings(
     statement = statement.order_by(*ordering).offset(page * size).limit(size + 1)
     items, has_more = _page(list(session.exec(statement)), page, size)
     return SightingPage(items=items, page=page, has_more=has_more)
+
+
+# Declared before /sightings/{sighting_id} so "area" isn't read as an id.
+@app.get("/sightings/area", response_model=SightingArea, tags=["sightings"])
+def sightings_in_area(
+    south: float = Query(ge=-90, le=90, description="The visible map area: southern edge (latitude)"),
+    west: float = Query(ge=-180, le=180, description="western edge (longitude)"),
+    north: float = Query(ge=-90, le=90),
+    east: float = Query(ge=-180, le=180),
+    category: str | None = Query(default=None),
+    limit: int = Query(default=MAX_MAP_PINS, ge=1, le=MAX_MAP_PINS),
+    session: Session = Depends(get_session),
+) -> SightingArea:
+    """For the map: sightings with a location inside the box, most popular first. A box whose
+    west edge is east of its east edge crosses the 180° meridian (e.g. around Fiji)."""
+    if south > north:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "south must not be above north")
+    lat, lng = col(Sighting.latitude), col(Sighting.longitude)
+    inside_lng = and_(lng >= west, lng <= east) if west <= east else or_(lng >= west, lng <= east)
+    statement = select(Sighting).where(lat.is_not(None), lng.is_not(None), lat >= south, lat <= north, inside_lng)
+    if category:
+        statement = statement.where(Sighting.category == category)
+    rows = list(session.exec(statement.order_by(*ORDERING[SortOrder.POPULAR]).limit(limit + 1)))
+    return SightingArea(items=[to_out(s) for s in rows[:limit]], truncated=len(rows) > limit)
 
 
 @app.post("/sightings", response_model=SightingOut, status_code=201, tags=["sightings"])

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -7,7 +7,7 @@ from sqlmodel import Session, col, select
 
 from common.app_factory import create_app
 from common.auth import CurrentUser, require_internal, require_user
-from common.db import as_utc, get_session
+from common.db import as_utc, get_session, utcnow
 
 from .models import Notification
 
@@ -18,6 +18,13 @@ app = create_app(
 )
 
 KEEP_PER_USER = 200  # older ones are pruned so an inbox never grows without bound
+
+# Reactions that can be undone and redone (like/unlike, changing a rating, follow/unfollow) must
+# not flood someone's inbox: a repeat from the same person, about the same thing, within this
+# window updates the existing notification instead of adding a new one (and so no new phone
+# notification). Comments, messages and new sightings are always new content, never merged.
+COLLAPSIBLE = {"LIKE", "RATING", "FOLLOW"}
+COLLAPSE_WINDOW = timedelta(hours=24)
 
 
 class EventIn(BaseModel):
@@ -111,7 +118,14 @@ def mark_read(
 @app.post("/internal/events", status_code=202, dependencies=[Depends(require_internal)], tags=["internal"])
 def receive_event(event: EventIn, session: Session = Depends(get_session)) -> dict[str, int]:
     recipients = sorted(set(event.user_ids))
+    created = merged = 0
     for user_id in recipients:
+        earlier = _recent_duplicate(session, user_id, event)
+        if earlier is not None:
+            earlier.text = event.text[:300]  # e.g. the latest number of stars
+            session.add(earlier)
+            merged += 1
+            continue
         session.add(
             Notification(
                 user_id=user_id,
@@ -122,10 +136,36 @@ def receive_event(event: EventIn, session: Session = Depends(get_session)) -> di
                 sighting_id=event.sighting_id,
             )
         )
+        created += 1
     session.commit()
     for user_id in recipients:
         _prune(session, user_id)
-    return {"created": len(recipients)}
+    return {"created": created, "merged": merged}
+
+
+def _recent_duplicate(session: Session, user_id: int, event: EventIn) -> Notification | None:
+    """The same reaction from the same person on the same thing, recently, if there is one."""
+    if event.type not in COLLAPSIBLE or event.actor_id is None:
+        return None
+    same_target = (
+        col(Notification.sighting_id).is_(None)
+        if event.sighting_id is None
+        else Notification.sighting_id == event.sighting_id
+    )
+    latest = session.exec(
+        select(Notification)
+        .where(
+            Notification.user_id == user_id,
+            Notification.type == event.type,
+            Notification.actor_id == event.actor_id,
+            same_target,
+        )
+        .order_by(col(Notification.id).desc())
+        .limit(1)
+    ).first()
+    if latest is None or as_utc(latest.created_at) < utcnow() - COLLAPSE_WINDOW:
+        return None
+    return latest
 
 
 def _prune(session: Session, user_id: int) -> None:

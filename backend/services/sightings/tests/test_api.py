@@ -100,6 +100,33 @@ def test_nearby_sort():
         assert titles == ["Nearest: Clerigos pigeon", "Near: Serralves owl", "Far: Lisbon gull"]
 
 
+
+def test_map_area():
+    with TestClient(app) as client:
+        # Madeira, far from the other tests' sightings
+        post_sighting(client, ANA, "Map: Funchal petrel", latitude=32.65, longitude=-16.91)
+        post_sighting(client, ANA, "Map: Laurel forest moss", "PLANT", latitude=32.76, longitude=-16.95)
+        post_sighting(client, ANA, "Map: Porto Santo lizard", "HERP", latitude=33.07, longitude=-16.34)
+        post_sighting(client, ANA, "Map: imported, no location")
+        box = {"south": 32.6, "west": -17.3, "north": 32.9, "east": -16.6}  # Madeira only
+
+        area = client.get("/sightings/area", params=box).json()
+        assert sorted(s["title"] for s in area["items"]) == ["Map: Funchal petrel", "Map: Laurel forest moss"]
+        assert area["truncated"] is False
+        plants = client.get("/sightings/area", params={**box, "category": "PLANT"}).json()["items"]
+        assert [s["title"] for s in plants] == ["Map: Laurel forest moss"]
+        # more than the limit: the most popular are sent, and the answer says so
+        assert client.get("/sightings/area", params={**box, "limit": 1}).json()["truncated"] is True
+        assert client.get("/sightings/area", params={**box, "south": 33, "north": 32}).status_code == 422
+        # not read as a sighting id
+        assert client.get("/sightings/area").status_code == 422
+
+        # a box across the 180° meridian
+        post_sighting(client, ANA, "Map: Fiji east", latitude=-17.0, longitude=179.5)
+        post_sighting(client, ANA, "Map: Fiji west", latitude=-17.0, longitude=-179.5)
+        fiji = client.get("/sightings/area", params={"south": -18, "west": 179, "north": -16, "east": -179}).json()
+        assert sorted(s["title"] for s in fiji["items"]) == ["Map: Fiji east", "Map: Fiji west"]
+
 def test_sound_recording():
     from app.media import MEDIA_DIR
 

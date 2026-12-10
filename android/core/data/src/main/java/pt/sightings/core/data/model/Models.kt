@@ -23,6 +23,12 @@ enum class SortOrder(val apiValue: String) {
 }
 
 /** A position on Earth (your location for the nearby sort). */
+/**
+ * The part of the map on screen, as a latitude/longitude box. When [west] is greater than
+ * [east] the box crosses the 180° meridian.
+ */
+data class MapArea(val south: Double, val west: Double, val north: Double, val east: Double)
+
 data class LatLng(val latitude: Double, val longitude: Double) {
     /** Great-circle distance in metres (haversine), for the "1.2 km away" labels. */
     fun distanceTo(latitude: Double, longitude: Double): Double {

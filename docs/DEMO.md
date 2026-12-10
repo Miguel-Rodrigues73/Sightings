@@ -19,7 +19,8 @@ requirement it shows.
 
 ## 2. A sighting and its engagement (≈1.5 min)
 
-1. Open a sighting: photo, field data (where, heading, light, pressure), open in Maps.
+1. Open a sighting: photo, field data (where, heading, light, pressure). Tap **Map** next to the
+   location: the app's own map opens centred on it.
 2. Rate it (tap a star, or slide across the stars, all the way left for 0), like it, write a comment; then **Remove** the rating. *Comments, 0–5 ratings, likes.*
 3. Save it to a list (create one), then **Send to someone** and pick a person. *Favourite lists, sharing with users.*
 
@@ -32,6 +33,14 @@ requirement it shows.
    within ~15 s a notification arrives; tap it to open the chat. *Messaging, notifications.*
 4. `python scripts/act_as.py rui.trails comment 12 "Great shot!"` → Activity badge + notification
    that opens the sighting.
+
+## 3b. The sightings map (≈1 min)
+
+1. Feed → **Map**. Coloured dots per category; zoom in and the most popular become little photos.
+2. Tap a pin → card with photo, author, distance from you → **View** opens it, **Directions** hands it
+   to a maps app. Tap a category chip (the chips are the legend) to filter.
+3. Tap the location button: the map flies to you (one GPS fix). Drag around: new areas load as the
+   map comes to rest. *Location, content characterised by place.*
 
 ## 4. Live capture with the phone's hardware (≈1.5 min)
 

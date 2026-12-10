@@ -72,6 +72,9 @@ data class SightingPageDto(
 )
 
 @Serializable
+data class SightingAreaDto(val items: List<SightingDto>, val truncated: Boolean = false)
+
+@Serializable
 data class FeedDto(
     val items: List<SightingDto>,
     val page: Int,

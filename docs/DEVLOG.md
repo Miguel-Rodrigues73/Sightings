@@ -218,3 +218,34 @@ Decisions, problems and fixes during development. Source material for the report
   endpoint already existed), so it leaves the average, the ratings count and the badges.
 - The finger-position maths is unit-tested; the server test now covers removing a rating.
 
+### Step 9e — No notification flooding
+- Found while testing: rating, re-rating and removing a rating 20 times sent the author 20
+  notifications (likes and follows had the same problem).
+- Fixed in one place, notifications-service, so it covers every producer: a LIKE, RATING or
+  FOLLOW from the same person about the same thing within 24 h updates the existing notification
+  (its text shows the latest stars) instead of creating a new one, so the phone isn't buzzed
+  again either. Comments, messages and new sightings are real new content and are never merged.
+
+### Step 10 — Sightings map
+- A new `:feature:map` module: an OpenStreetMap map (osmdroid, free and without an API key,
+  unlike Google Maps) inside Compose through `AndroidView`, with its lifecycle forwarded.
+- **Pins for the visible area:** as the map moves it reports the box on screen. Pins come from the
+  Room cache for that box at once (so the map also works offline), and once the map rests
+  (debounced) sightings-service's new `GET /sightings/area` fills the cache, and Room updates the
+  pins. At most 300 per area, most popular first; the app says when there were more.
+- **Looks:** zoomed out, a dot per sighting in its category's colour (the category chips carry the
+  same colours, so they are the legend); zoomed in, the most popular become round photo pins.
+  Pins are drawn on a Canvas, and thumbnails come through Coil's cache. Only pins that changed are
+  redrawn.
+- Tapping a pin shows a card (photo, author, distance from you, counters) → open the sighting, or
+  Directions to a maps app. "My location" takes one GPS fix (permission asked when tapped).
+- Entry points: Feed → Map, and the sighting page's location now opens the app's map centred on it.
+- Tile usage: OpenStreetMap's policy asks apps to identify themselves (user agent = package name)
+  and to credit "© OpenStreetMap contributors" (shown on the map). Tiles are cached on the phone.
+- **Fixes from testing the map:** (1) after picking a category the map could draw over the
+  filter bar: a classic View inside Compose isn't clipped to its box, and osmdroid draws tiles
+  past its edges while redrawing, so the map is now clipped (`clipToBounds`). (2) Pins at the same
+  spot hid each other and the one underneath was nearly impossible to tap: a tap now collects
+  every pin within a pin's width on screen, and the card gets ‹ 2 of 3 › arrows to step through
+  them (the selected pin is always drawn on top).
+

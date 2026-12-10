@@ -26,7 +26,7 @@ def test_events_become_a_private_inbox():
         # only other services may create events
         assert client.post("/internal/events", json=event([1])).status_code == 403
 
-        assert client.post("/internal/events", json=event([1, 1]), headers=INTERNAL).json() == {"created": 1}
+        assert client.post("/internal/events", json=event([1, 1]), headers=INTERNAL).json() == {"created": 1, "merged": 0}
         client.post("/internal/events", json=event([1], "FOLLOW", "rui started following you", None), headers=INTERNAL)
 
         inbox = client.get("/notifications", headers=ANA).json()
@@ -55,8 +55,40 @@ def test_inbox_is_pruned():
     with TestClient(app) as client:
         main.KEEP_PER_USER = 3
         for i in range(5):
-            client.post("/internal/events", json=event([9], text=f"event {i}"), headers=INTERNAL)
+            client.post("/internal/events", json=event([9], text=f"event {i}", sighting_id=i), headers=INTERNAL)
         me = {"Authorization": f"Bearer {create_token(9, 'nine')}"}
         texts = [n["text"] for n in client.get("/notifications", headers=me).json()]
         assert texts == ["event 4", "event 3", "event 2"]
         main.KEEP_PER_USER = 200
+
+
+def test_repeated_reactions_do_not_flood_the_inbox():
+    with TestClient(app) as client:
+        me = {"Authorization": f"Bearer {create_token(20, 'twenty')}"}
+        rate = lambda stars: event([20], "RATING", f"rui rated Robin {stars}★", sighting_id=40)  # noqa: E731
+        # rating, re-rating, removing and rating again: one notification, with the latest stars
+        assert client.post("/internal/events", json=rate(5), headers=INTERNAL).json() == {"created": 1, "merged": 0}
+        for stars in (1, 3, 4):
+            assert client.post("/internal/events", json=rate(stars), headers=INTERNAL).json() == {"created": 0, "merged": 1}
+        # like/unlike/like and follow/unfollow/follow: one each
+        for _ in range(3):
+            client.post("/internal/events", json=event([20], "LIKE", sighting_id=40), headers=INTERNAL)
+            client.post("/internal/events", json=event([20], "FOLLOW", "rui started following you", None), headers=INTERNAL)
+        # someone else, another sighting, or a comment is still a new notification
+        client.post("/internal/events", json=event([20], "LIKE", sighting_id=40, actor_id=3), headers=INTERNAL)
+        client.post("/internal/events", json=event([20], "LIKE", sighting_id=41), headers=INTERNAL)
+        client.post("/internal/events", json=event([20], "COMMENT", "rui: nice", sighting_id=40), headers=INTERNAL)
+        client.post("/internal/events", json=event([20], "COMMENT", "rui: really nice", sighting_id=40), headers=INTERNAL)
+
+        inbox = client.get("/notifications", headers=me).json()
+        assert [n["type"] for n in inbox].count("RATING") == 1
+        assert next(n for n in inbox if n["type"] == "RATING")["text"] == "rui rated Robin 4★"
+        assert [n["type"] for n in inbox].count("FOLLOW") == 1
+        assert [n["type"] for n in inbox].count("LIKE") == 3  # rui on 40, actor 3 on 40, rui on 41
+        assert [n["type"] for n in inbox].count("COMMENT") == 2
+
+        # after the window, the same reaction is news again
+        from app import main
+        main.COLLAPSE_WINDOW = main.timedelta(seconds=0)
+        assert client.post("/internal/events", json=rate(2), headers=INTERNAL).json() == {"created": 1, "merged": 0}
+        main.COLLAPSE_WINDOW = main.timedelta(hours=24)

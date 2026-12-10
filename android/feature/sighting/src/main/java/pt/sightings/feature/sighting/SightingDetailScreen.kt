@@ -1,9 +1,7 @@
 package pt.sightings.feature.sighting
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -98,6 +96,7 @@ fun SightingDetailRoute(
     onAuthorClick: (Long) -> Unit,
     onSaveToList: (Long) -> Unit,
     onSendToUser: (sightingId: Long, title: String) -> Unit,
+    onShowOnMap: (sightingId: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -116,7 +115,7 @@ fun SightingDetailRoute(
         onLoginRequired = onLoginRequired,
         onAuthorClick = onAuthorClick,
         onShare = { sighting -> shareSighting(context, sighting) },
-        onOpenMap = { sighting -> openInMaps(context, sighting) },
+        onOpenMap = { sighting -> onShowOnMap(sighting.id) }, // the app's own map, centred on it
         onSaveToList = { id -> if (state.isLoggedIn) onSaveToList(id) else onLoginRequired() },
         onSendToUser = { id, title -> if (state.isLoggedIn) onSendToUser(id, title) else onLoginRequired() },
         onDelete = viewModel::onDelete,
@@ -642,18 +641,6 @@ private fun shareSighting(context: Context, sighting: Sighting) {
         putExtra(Intent.EXTRA_TEXT, text)
     }
     context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_chooser)))
-}
-
-private fun openInMaps(context: Context, sighting: Sighting) {
-    val lat = sighting.latitude ?: return
-    val lng = sighting.longitude ?: return
-    val uri = Uri.parse("geo:$lat,$lng?q=$lat,$lng(${Uri.encode(sighting.title)})")
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-    } catch (_: ActivityNotFoundException) {
-        // No maps app installed: fall back to the browser.
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/?mlat=$lat&mlon=$lng#map=16/$lat/$lng")))
-    }
 }
 
 @Preview(showBackground = true)

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_title">Sightings map</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_my_location">Show my location</string>
+    <string name="cd_close">Close</string>
+    <string name="filter_all">All</string>
+    <string name="map_truncated">Showing the most popular here · zoom in to see all</string>
+    <string name="map_offline">Offline: showing saved sightings and map areas you\'ve seen before</string>
+    <string name="map_location_unavailable">Couldn\'t get your location</string>
+    <string name="map_empty_area">No sightings here yet</string>
+    <string name="map_by_author">%1$s · @%2$s</string>
+    <string name="action_directions">Directions</string>
+    <string name="action_view">View</string>
+    <string name="map_group_position">%1$d of %2$d</string>
+    <string name="cd_previous_here">Previous sighting at this spot</string>
+    <string name="cd_next_here">Next sighting at this spot</string>
+</resources>

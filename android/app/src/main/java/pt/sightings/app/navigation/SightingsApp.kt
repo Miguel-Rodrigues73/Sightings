@@ -70,6 +70,8 @@ import pt.sightings.feature.lists.SaveToListRoute
 import pt.sightings.feature.dashboard.DashboardRoute
 import pt.sightings.feature.dashboard.DashboardViewModel
 import pt.sightings.feature.lists.SaveToListViewModel
+import pt.sightings.feature.map.MapRoute
+import pt.sightings.feature.map.MapViewModel
 import pt.sightings.feature.messages.ChatRoute
 import pt.sightings.feature.messages.ChatViewModel
 import pt.sightings.feature.messages.ConversationsRoute
@@ -106,6 +108,8 @@ import pt.sightings.feature.sighting.SightingDetailViewModel
 @Serializable data object MessagesDestination
 @Serializable data object ActivityDestination
 @Serializable data object DashboardDestination
+/** The sightings map; [focusSightingId] > 0 opens it centred on that sighting (0 = none). */
+@Serializable data class MapDestination(val focusSightingId: Long = 0)
 @Serializable data class ChatDestination(val userId: Long, val username: String)
 @Serializable data class ShareSightingDestination(val sightingId: Long, val title: String)
 
@@ -176,6 +180,7 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
     }
 
     // Opened from a notification: go to what it is about.
+
     LaunchedEffect(deepLink) {
         if (deepLink == null) return@LaunchedEffect
         // On a cold start the NavHost (inside the Scaffold) may not have its graph yet.
@@ -245,6 +250,23 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                         ),
                         onSightingClick = openSighting,
                         onFindPeople = { navController.navigate(PeopleSearchDestination) },
+                        onOpenMap = { navController.navigate(MapDestination()) },
+                    )
+                }
+                composable<MapDestination> { entry ->
+                    val focus = entry.toRoute<MapDestination>().focusSightingId.takeIf { it > 0 }
+                    MapRoute(
+                        viewModel = viewModel(
+                            factory = MapViewModel.factory(
+                                focusSightingId = focus,
+                                repository = container.sightingRepository,
+                                networkStatus = container.connectivity.status,
+                                locate = { container.currentLatLng() },
+                            ),
+                        ),
+                        hasFocus = focus != null,
+                        onBack = { navController.navigateUp() },
+                        onSightingClick = openSighting,
                     )
                 }
                 composable<SightingDestination> { entry ->
@@ -264,6 +286,7 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                         onAuthorClick = openUser,
                         onSaveToList = { sightingId -> navController.navigate(SaveToListDestination(sightingId)) },
                         onSendToUser = { sightingId, title -> navController.navigate(ShareSightingDestination(sightingId, title)) },
+                        onShowOnMap = { sightingId -> navController.navigate(MapDestination(sightingId)) },
                     )
                 }
                 composable<CaptureDestination> {

@@ -12,6 +12,7 @@ import pt.sightings.core.data.error.errorKind
 import pt.sightings.core.data.local.SightingDao
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.LatLng
+import pt.sightings.core.data.model.MapArea
 import pt.sightings.core.data.model.Sighting
 import pt.sightings.core.data.model.SortOrder
 import pt.sightings.core.data.network.SightingsApi
@@ -23,6 +24,15 @@ interface SightingRepository {
 
     /** Last downloaded "For you" feed (or the popular feed, for visitors), in server order. */
     fun observeForYou(): Flow<List<Sighting>>
+
+    /** The map's pins from the cache: located sightings in [area], most popular first. */
+    fun observeInArea(area: MapArea, category: Category?): Flow<List<Sighting>>
+
+    /**
+     * Fetches the sightings in [area] into the cache. Success holds true when the server had
+     * more there than it sent (zooming in shows the rest).
+     */
+    suspend fun refreshArea(area: MapArea, category: Category?): Result<Boolean>
 
     fun observeSighting(id: Long): Flow<Sighting?>
 
@@ -79,6 +89,19 @@ class OfflineFirstSightingRepository(
 
     override fun observeForYou(): Flow<List<Sighting>> =
         dao.observeForYou().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeInArea(area: MapArea, category: Category?): Flow<List<Sighting>> =
+        dao.observeInArea(area.south, area.west, area.north, area.east, category?.name, MAP_LIMIT)
+            .map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun refreshArea(area: MapArea, category: Category?): Result<Boolean> =
+        withContext(ioDispatcher) {
+            apiCall {
+                val result = api.area(area.south, area.west, area.north, area.east, category?.name, MAP_LIMIT)
+                dao.upsertAll(result.items.map { it.toEntity(baseUrl) })
+                result.truncated
+            }
+        }
 
     override fun observeSighting(id: Long): Flow<Sighting?> =
         dao.observe(id).map { it?.toDomain() }
@@ -150,5 +173,6 @@ class OfflineFirstSightingRepository(
     private companion object {
         const val PAGE_SIZE = 30
         const val LOCAL_LIMIT = 200
+        const val MAP_LIMIT = 300 // the server's maximum per area
     }
 }
