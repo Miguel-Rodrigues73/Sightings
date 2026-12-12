@@ -4,6 +4,7 @@ import pt.sightings.core.data.local.SightingEntity
 import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.Comment
 import pt.sightings.core.data.model.Engagement
+import pt.sightings.core.data.model.ReportReason
 import pt.sightings.core.data.model.Sighting
 import pt.sightings.core.data.model.SightingSource
 import pt.sightings.core.data.model.User
@@ -92,6 +93,8 @@ internal fun EngagementDto.toDomain() = Engagement(
     ratingAvg = ratingAvg,
     myRating = myRating,
     likedByMe = likedByMe,
+    reportCounts = reportCounts.mapNotNull { (reason, count) -> ReportReason.from(reason)?.let { it to count } }.toMap(),
+    myReport = myReport?.let(ReportReason::from),
 )
 
 internal fun CommentDto.toDomain() = Comment(

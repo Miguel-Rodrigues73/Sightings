@@ -20,6 +20,7 @@ import pt.sightings.core.data.error.errorKind
 import pt.sightings.core.data.model.Comment
 import pt.sightings.core.data.model.Engagement
 import pt.sightings.core.data.model.NetworkStatus
+import pt.sightings.core.data.model.ReportReason
 import pt.sightings.core.data.model.Session
 import pt.sightings.core.data.model.Sighting
 import pt.sightings.core.data.repository.EngagementRepository
@@ -151,6 +152,18 @@ class SightingDetailViewModel(
     fun onToggleLike() {
         val liked = _uiState.value.engagement?.likedByMe == true
         react { engagementRepository.setLiked(sightingId, !liked) }
+    }
+
+    /** Flags the sighting (not your own). Reporting again with another reason replaces it. */
+    fun onReport(reason: ReportReason) {
+        val state = _uiState.value
+        if (state.isOwnSighting || state.engagement?.myReport == reason) return
+        react { engagementRepository.report(sightingId, reason) }
+    }
+
+    fun onWithdrawReport() {
+        if (_uiState.value.engagement?.myReport == null) return
+        react { engagementRepository.withdrawReport(sightingId) }
     }
 
     fun onErrorShown() = _uiState.update { it.copy(error = null) }

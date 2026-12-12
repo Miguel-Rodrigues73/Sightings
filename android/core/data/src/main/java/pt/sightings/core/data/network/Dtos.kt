@@ -91,6 +91,8 @@ data class EngagementDto(
     @SerialName("rating_avg") val ratingAvg: Double = 0.0,
     @SerialName("my_rating") val myRating: Int? = null,
     @SerialName("liked_by_me") val likedByMe: Boolean? = null,
+    @SerialName("report_counts") val reportCounts: Map<String, Int> = emptyMap(),
+    @SerialName("my_report") val myReport: String? = null,
 )
 
 @Serializable
@@ -108,6 +110,9 @@ data class CommentRequest(val text: String)
 
 @Serializable
 data class RatingRequest(val stars: Int)
+
+@Serializable
+data class ReportRequest(val reason: String)
 
 @Serializable
 data class ListSummaryDto(

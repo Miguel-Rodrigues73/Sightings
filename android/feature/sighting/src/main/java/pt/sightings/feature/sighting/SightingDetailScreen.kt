@@ -77,6 +77,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import pt.sightings.core.data.model.Comment
 import pt.sightings.core.data.model.Engagement
+import pt.sightings.core.data.model.ReportReason
 import pt.sightings.core.data.model.Sighting
 import pt.sightings.core.data.model.SightingSource
 import pt.sightings.core.ui.components.Avatar
@@ -119,6 +120,8 @@ fun SightingDetailRoute(
         onSaveToList = { id -> if (state.isLoggedIn) onSaveToList(id) else onLoginRequired() },
         onSendToUser = { id, title -> if (state.isLoggedIn) onSendToUser(id, title) else onLoginRequired() },
         onDelete = viewModel::onDelete,
+        onReport = viewModel::onReport,
+        onWithdrawReport = viewModel::onWithdrawReport,
         modifier = modifier,
     )
 }
@@ -142,6 +145,8 @@ fun SightingDetailScreen(
     onSaveToList: (Long) -> Unit,
     onSendToUser: (sightingId: Long, title: String) -> Unit,
     onDelete: () -> Unit,
+    onReport: (ReportReason) -> Unit,
+    onWithdrawReport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
@@ -201,6 +206,8 @@ fun SightingDetailScreen(
                 onLoginRequired = onLoginRequired,
                 onAuthorClick = onAuthorClick,
                 onOpenMap = onOpenMap,
+                onReport = onReport,
+                onWithdrawReport = onWithdrawReport,
             )
             state.notFound -> EmptyState(stringResource(R.string.detail_not_found))
             state.isLoading -> LoadingState()
@@ -222,7 +229,19 @@ private fun DetailContent(
     onLoginRequired: () -> Unit,
     onAuthorClick: (Long) -> Unit,
     onOpenMap: (Sighting) -> Unit,
+    onReport: (ReportReason) -> Unit,
+    onWithdrawReport: () -> Unit,
 ) {
+    var reporting by remember { mutableStateOf(false) }
+    if (reporting) {
+        ReportDialog(
+            current = state.engagement?.myReport,
+            onSend = { reason -> reporting = false; onReport(reason) },
+            onWithdraw = { reporting = false; onWithdrawReport() },
+            onDismiss = { reporting = false },
+        )
+    }
+    val warnings = reportWarnings(state.engagement?.reportCounts.orEmpty())
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -230,6 +249,7 @@ private fun DetailContent(
     ) {
         item { Photo(sighting, useThumbnail = state.isMetered) }
         item { Header(sighting, onAuthorClick) }
+        if (warnings.isNotEmpty()) item { ReportWarnings(warnings) }
         item {
             Reactions(
                 engagement = state.engagement,
@@ -243,6 +263,16 @@ private fun DetailContent(
         }
         sighting.audioUrl?.let { url -> item { RecordedSound(url) } }
         item { FieldData(sighting, onOpenMap) }
+        // Anyone but the author can flag it; visitors are asked to log in first.
+        if (!state.isOwnSighting) {
+            item {
+                ReportButtonRow(
+                    myReport = state.engagement?.myReport,
+                    enabled = state.isOnline && !state.isUpdatingReaction,
+                    onClick = { if (state.isLoggedIn) reporting = true else onLoginRequired() },
+                )
+            }
+        }
         item {
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             Text(
@@ -516,7 +546,8 @@ private fun FieldData(sighting: Sighting, onOpenMap: (Sighting) -> Unit) {
             if (lat != null && lng != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DataRow(
-                        R.string.field_location,
+                        // An imported photo's location was marked by hand on a map, not measured.
+                        if (sighting.source == SightingSource.IMPORTED) R.string.field_location_manual else R.string.field_location,
                         String.format(Locale.US, "%.5f, %.5f", lat, lng),
                         modifier = Modifier.weight(1f),
                     )
@@ -665,6 +696,7 @@ private fun DetailPreview() {
             onBack = {}, onRefresh = {}, onRate = {}, onRemoveRating = {}, onToggleLike = {}, onCommentDraftChange = {},
             onPostComment = {}, onDeleteComment = {}, onLoginRequired = {}, onAuthorClick = {},
             onShare = {}, onOpenMap = {}, onSaveToList = {}, onSendToUser = { _, _ -> }, onDelete = {},
+            onReport = {}, onWithdrawReport = {},
         )
     }
 }

@@ -7,15 +7,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,9 +51,12 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import pt.sightings.app.AppContainer
 import pt.sightings.app.R
+import pt.sightings.app.help.HelpPrefs
+import pt.sightings.app.help.HelpScreen
 import pt.sightings.core.data.model.DeepLink
 import pt.sightings.core.data.model.InboxCounts
 import pt.sightings.core.ui.isCompactHeight
+import pt.sightings.core.ui.theme.SightingsGreen
 import pt.sightings.feature.auth.LoginRoute
 import pt.sightings.feature.capture.CaptureRoute
 import pt.sightings.feature.capture.CaptureViewModel
@@ -97,7 +102,7 @@ import pt.sightings.feature.sighting.SightingDetailViewModel
 @Serializable data object LoginDestination
 @Serializable data object RegisterDestination
 @Serializable data object EditProfileDestination
-@Serializable data object PeopleSearchDestination
+@Serializable data object HelpDestination
 @Serializable data class SightingDestination(val id: Long)
 @Serializable data class UserProfileDestination(val userId: Long)
 @Serializable data class FollowersDestination(val userId: Long)
@@ -125,10 +130,11 @@ private data class TopLevelItem(
 )
 
 private val topLevelItems = listOf(
+    // Feed, Map, Post, Messages, Profile. Activity (notifications) opens from the bell on the Feed.
     TopLevelItem(FeedDestination, Icons.Default.Home, R.string.nav_feed, requiresLogin = false),
+    TopLevelItem(MapDestination(), Icons.Default.LocationOn, R.string.nav_map, requiresLogin = false),
     TopLevelItem(CaptureDestination, Icons.Default.AddCircle, R.string.nav_capture, requiresLogin = true),
     TopLevelItem(MessagesDestination, Icons.Default.Email, R.string.nav_messages, requiresLogin = true) { it.messages },
-    TopLevelItem(ActivityDestination, Icons.Default.Notifications, R.string.nav_activity, requiresLogin = true) { it.notifications },
     TopLevelItem(ProfileDestination, Icons.Default.Person, R.string.nav_profile, requiresLogin = false),
 )
 
@@ -180,7 +186,6 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
     }
 
     // Opened from a notification: go to what it is about.
-
     LaunchedEffect(deepLink) {
         if (deepLink == null) return@LaunchedEffect
         // On a cold start the NavHost (inside the Scaffold) may not have its graph yet.
@@ -189,7 +194,7 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
             is DeepLink.OpenSighting -> openSighting(deepLink.sightingId)
             is DeepLink.OpenUser -> openUser(deepLink.userId)
             is DeepLink.OpenChat -> openChat(deepLink.userId, deepLink.username)
-            DeepLink.OpenActivity -> navController.navigateTopLevel(ActivityDestination)
+            DeepLink.OpenActivity -> navController.navigate(ActivityDestination) { launchSingleTop = true }
         }
         onDeepLinkHandled()
     }
@@ -209,11 +214,16 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
             if (showBottomBar && !useRail) {
                 NavigationBar {
                     topLevelItems.forEach { item ->
+                        // Icons only, in the app icon's green; the tab's name is read out by TalkBack.
                         NavigationBarItem(
                             selected = isSelected(item),
                             onClick = { selectTab(item) },
                             icon = { TabIcon(item, badgeOf(item)) },
-                            label = { Text(stringResource(item.label)) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = SightingsGreen,
+                                unselectedIconColor = SightingsGreen,
+                                indicatorColor = SightingsGreen.copy(alpha = 0.18f),
+                            ),
                         )
                     }
                 }
@@ -228,7 +238,11 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                             selected = isSelected(item),
                             onClick = { selectTab(item) },
                             icon = { TabIcon(item, badgeOf(item)) },
-                            label = { Text(stringResource(item.label)) },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = SightingsGreen,
+                                unselectedIconColor = SightingsGreen,
+                                indicatorColor = SightingsGreen.copy(alpha = 0.18f),
+                            ),
                         )
                     }
                 }
@@ -239,6 +253,12 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                 modifier = Modifier.weight(1f),
             ) {
                 composable<FeedDestination> {
+                    // First start: "How Sightings works" opens by itself, once. Done here, inside
+                    // the NavHost, so the graph is surely set when navigate() runs.
+                    val context = LocalContext.current
+                    LaunchedEffect(Unit) {
+                        if (HelpPrefs.firstTime(context)) navController.navigate(HelpDestination) { launchSingleTop = true }
+                    }
                     FeedRoute(
                         viewModel = viewModel(
                             factory = FeedViewModel.factory(
@@ -246,12 +266,20 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                                 session = container.authRepository.session,
                                 networkStatus = container.connectivity.status,
                                 locate = { container.currentLatLng() },
+                                searchPeople = { query -> container.userRepository.search(query) },
                             ),
                         ),
                         onSightingClick = openSighting,
-                        onFindPeople = { navController.navigate(PeopleSearchDestination) },
-                        onOpenMap = { navController.navigate(MapDestination()) },
+                        onUserClick = openUser,
+                        onOpenActivity = {
+                            if (session == null) openLogin() else navController.navigate(ActivityDestination) { launchSingleTop = true }
+                        },
+                        onOpenHelp = { navController.navigate(HelpDestination) { launchSingleTop = true } },
+                        unreadActivity = if (session == null) 0 else inboxCounts.notifications,
                     )
+                }
+                composable<HelpDestination> {
+                    HelpScreen(onBack = { navController.navigateUp() })
                 }
                 composable<MapDestination> { entry ->
                     val focus = entry.toRoute<MapDestination>().focusSightingId.takeIf { it > 0 }
@@ -265,6 +293,8 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                             ),
                         ),
                         hasFocus = focus != null,
+                        // As a tab it has no back arrow; opened from a sighting it does.
+                        showBack = focus != null,
                         onBack = { navController.navigateUp() },
                         onSightingClick = openSighting,
                     )
@@ -350,13 +380,6 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                             ),
                         ),
                         onDone = { navController.navigateUp() },
-                    )
-                }
-                composable<PeopleSearchDestination> {
-                    PeopleRoute(
-                        viewModel = viewModel(factory = PeopleViewModel.factory(PeopleMode.SEARCH, null, container.userRepository)),
-                        onBack = { navController.navigateUp() },
-                        onUserClick = openUser,
                     )
                 }
                 composable<FollowersDestination> { entry ->
@@ -480,6 +503,7 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
                                 DeepLink.OpenActivity -> Unit
                             }
                         },
+                        onBack = { navController.navigateUp() },
                     )
                 }
 
@@ -508,7 +532,7 @@ fun SightingsApp(container: AppContainer, deepLink: DeepLink?, onDeepLinkHandled
 @Composable
 private fun TabIcon(item: TopLevelItem, count: Int) {
     BadgedBox(badge = { if (count > 0) Badge { Text(if (count > 99) "99+" else count.toString()) } }) {
-        Icon(item.icon, contentDescription = null)
+        Icon(item.icon, contentDescription = stringResource(item.label)) // no text label under it
     }
 }
 

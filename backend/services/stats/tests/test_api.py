@@ -120,11 +120,13 @@ def test_public_badges_and_explorer_distance(monkeypatch):
     geres = {"id": 2, "category": "FUNGI", "source": "LIVE", "like_count": 0, "latitude": 41.73, "longitude": -8.16,
              "audio_url": "/media/a.m4a"}
     fern = {"id": 3, "category": "PLANT", "source": "IMPORTED", "like_count": 1, "latitude": None, "longitude": None}
+    # Imported, with a location set by hand far away (Madeira): must not count for Explorer.
+    moss = {"id": 4, "category": "PLANT", "source": "IMPORTED", "like_count": 0, "latitude": 32.65, "longitude": -16.91}
 
     def fake_get(base_url, path, params=None):
         if path == "/internal/sightings":
             assert params == {"author_id": 7}
-            return [porto, geres, fern]
+            return [porto, geres, fern, moss]
         if path == "/internal/engagement/users/7/given":
             return {"likes": 0, "ratings": 10, "comments": 0}
         return None  # users-service down

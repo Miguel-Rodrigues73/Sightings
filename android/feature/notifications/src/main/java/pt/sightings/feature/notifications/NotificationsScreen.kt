@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Email
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -66,6 +69,7 @@ import pt.sightings.core.ui.theme.SightingsTheme
 fun NotificationsRoute(
     viewModel: NotificationsViewModel,
     onOpen: (DeepLink) -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,6 +95,7 @@ fun NotificationsRoute(
         },
         onRetry = viewModel::refresh,
         onOpen = { onOpen(it.deepLink()) },
+        onBack = onBack,
         modifier = modifier,
     )
 }
@@ -107,10 +112,20 @@ fun NotificationsScreen(
     onAllowNotifications: () -> Unit,
     onRetry: () -> Unit,
     onOpen: (AppNotification) -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(stringResource(R.string.activity_title)) }, windowInsets = WindowInsets(0, 0, 0, 0))
+        // Opened from the bell on the Feed (it used to be a bottom-bar tab), so it has a way back.
+        TopAppBar(
+            title = { Text(stringResource(R.string.activity_title)) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                }
+            },
+            windowInsets = WindowInsets(0, 0, 0, 0),
+        )
         if (!state.isOnline) OfflineBanner(message = stringResource(pt.sightings.core.ui.R.string.offline_banner_short))
         state.error?.let { if (state.isOnline) ErrorBanner(stringResource(it.messageRes()), onRetry = onRetry) }
         if (showPermissionCard) {
@@ -176,6 +191,7 @@ private fun NotificationType.icon(): ImageVector = when (this) {
     NotificationType.RATING -> Icons.Default.Star
     NotificationType.NEW_SIGHTING -> Icons.Default.AddCircle
     NotificationType.MESSAGE -> Icons.Default.Email
+    NotificationType.REPORT -> Icons.Default.Warning
     NotificationType.OTHER -> Icons.Default.Notifications
 }
 
@@ -193,7 +209,7 @@ private fun NotificationsPreview() {
                 ),
             ),
             showPermissionCard = true,
-            onAllowNotifications = {}, onRetry = {}, onOpen = {},
+            onAllowNotifications = {}, onRetry = {}, onOpen = {}, onBack = {},
         )
     }
 }

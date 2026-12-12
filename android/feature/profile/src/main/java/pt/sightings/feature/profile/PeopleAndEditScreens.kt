@@ -21,8 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -57,7 +55,7 @@ import pt.sightings.core.ui.components.LoadingState
 import pt.sightings.core.ui.labelRes
 import pt.sightings.core.ui.messageRes
 
-// --- People list (search / followers / following) -------------------------------------------
+// --- People list (followers / following) -----------------------------------------------------
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,7 +72,6 @@ fun PeopleRoute(
                 Text(
                     stringResource(
                         when (state.mode) {
-                            PeopleMode.SEARCH -> R.string.people_search_title
                             PeopleMode.FOLLOWERS -> R.string.people_followers_title
                             PeopleMode.FOLLOWING -> R.string.people_following_title
                         },
@@ -88,29 +85,10 @@ fun PeopleRoute(
             },
             windowInsets = WindowInsets(0, 0, 0, 0),
         )
-        if (state.mode == PeopleMode.SEARCH) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = viewModel::onQueryChange,
-                placeholder = { Text(stringResource(R.string.people_search_hint)) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.cd_clear))
-                        }
-                    }
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
         state.error?.let { ErrorBanner(stringResource(it.messageRes()), onRetry = viewModel::retry) }
         when {
             state.isLoading && state.results.isEmpty() -> LoadingState()
-            state.results.isEmpty() && state.error == null -> EmptyState(
-                stringResource(if (state.mode == PeopleMode.SEARCH) R.string.people_none_found else R.string.people_none),
-            )
+            state.results.isEmpty() && state.error == null -> EmptyState(stringResource(R.string.people_none))
             else -> LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(state.results, key = { it.id }) { user -> UserRow(user, onClick = { onUserClick(user.id) }) }
             }

@@ -188,6 +188,23 @@ class CaptureViewModel(
         it.copy(photoUri = uri, source = SightingSource.IMPORTED, fieldData = FieldData(), lastPublishedTitle = null)
     }
 
+    /**
+     * Gallery photos only: where it was taken, marked by hand on a map. Live photos keep their
+     * GPS location, which can't be changed. Published as an imported sighting, so it is always
+     * shown as "set by hand" and never counts as a GPS location.
+     */
+    fun onManualLocationSet(latitude: Double, longitude: Double) = _uiState.update {
+        if (it.source != SightingSource.IMPORTED) {
+            it
+        } else {
+            it.copy(fieldData = (it.fieldData ?: FieldData()).copy(location = GeoPoint(latitude, longitude, null)))
+        }
+    }
+
+    fun onManualLocationCleared() = _uiState.update {
+        if (it.source != SightingSource.IMPORTED) it else it.copy(fieldData = it.fieldData?.copy(location = null))
+    }
+
     // --- form ----------------------------------------------------------------------------------
 
     fun onTitleChange(text: String) = _uiState.update { it.copy(title = text.take(80)) }

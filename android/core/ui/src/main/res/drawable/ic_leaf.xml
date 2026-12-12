@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The leaf from the app icon, cropped to its own bounds (used as the dot of the i in the wordmark). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="19dp"
+    android:height="23dp"
+    android:viewportWidth="38"
+    android:viewportHeight="46">
+    <group
+        android:translateX="-36"
+        android:translateY="-34">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M72,34C52,34 36,44 36,62C36,67 38,72 41,75C45,71 52,63 62,56C54,64 47,72 44,78C47,79 50,80 54,80C68,80 74,62 72,34Z" />
+    </group>
+</vector>

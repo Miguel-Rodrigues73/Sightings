@@ -37,6 +37,7 @@ dependencies {
     implementation(libs.androidx.activity.compose) // camera, gallery and permission launchers
     implementation(libs.play.services.location)
     implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.osmdroid.android) // map to mark where an imported photo was taken
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)

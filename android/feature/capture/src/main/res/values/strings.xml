@@ -43,7 +43,17 @@
     <string name="capture_recorded_title">Recorded with this photo</string>
     <string name="capture_not_recorded">not recorded</string>
     <string name="capture_imported_title">Imported photo</string>
-    <string name="capture_imported_body">It will be labelled \"Imported\" and posted without location or sensor data.</string>
+    <string name="capture_imported_body">It will be labelled \"Imported\" and posted without sensor data. You can mark where it was taken on a map.</string>
+    <string name="capture_add_location">Add location</string>
+    <string name="capture_manual_location">Location (set by hand)</string>
+    <string name="capture_change_location">Change</string>
+    <string name="capture_remove_location">Remove</string>
+    <string name="picker_title">Where was it taken?</string>
+    <string name="picker_hint">Move the map so the pin sits where the photo was taken, then tap Done.</string>
+    <string name="picker_use_here">Use where I am now</string>
+    <string name="picker_osm_credit">© OpenStreetMap contributors</string>
+    <string name="picker_done">Done</string>
+    <string name="picker_cancel">Cancel</string>
 
     <!-- Form -->
     <string name="capture_field_title">Title</string>

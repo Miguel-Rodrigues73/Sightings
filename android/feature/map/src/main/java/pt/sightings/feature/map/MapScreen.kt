@@ -67,6 +67,7 @@ import pt.sightings.core.data.model.Category
 import pt.sightings.core.data.model.LatLng
 import pt.sightings.core.data.model.MapArea
 import pt.sightings.core.data.model.Sighting
+import pt.sightings.core.data.model.SightingSource
 import pt.sightings.core.ui.components.MetricsRow
 import pt.sightings.core.ui.components.OfflineBanner
 import pt.sightings.core.ui.components.distanceLabel
@@ -79,6 +80,8 @@ import pt.sightings.core.ui.messageRes
 fun MapRoute(
     viewModel: MapViewModel,
     hasFocus: Boolean,
+    /** False when the map is a bottom-bar tab (nothing to go back to). */
+    showBack: Boolean,
     onBack: () -> Unit,
     onSightingClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -95,6 +98,7 @@ fun MapRoute(
     MapScreen(
         state = state,
         initialCamera = viewModel.lastCamera,
+        showBack = showBack,
         onBack = onBack,
         onCategorySelected = viewModel::onCategorySelected,
         onAreaChanged = viewModel::onAreaChanged,
@@ -125,6 +129,7 @@ fun MapRoute(
 fun MapScreen(
     state: MapUiState,
     initialCamera: MapCamera,
+    showBack: Boolean,
     onBack: () -> Unit,
     onCategorySelected: (Category?) -> Unit,
     onAreaChanged: (MapArea, MapCamera) -> Unit,
@@ -162,14 +167,14 @@ fun MapScreen(
         if (!compact) {
             TopAppBar(
                 title = { Text(stringResource(R.string.map_title)) },
-                navigationIcon = { BackButton(onBack) },
+                navigationIcon = { if (showBack) BackButton(onBack) },
                 windowInsets = WindowInsets(0, 0, 0, 0),
             )
         }
         CategoryFilter(
             selected = state.category,
             onSelected = onCategorySelected,
-            showBack = compact,
+            showBack = compact && showBack,
             onBack = onBack,
         )
         if (!state.isOnline) OfflineBanner(message = stringResource(R.string.map_offline))
@@ -333,6 +338,13 @@ private fun SelectedSightingCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (sighting.source == SightingSource.IMPORTED) {
+                    Text(
+                        stringResource(R.string.map_location_by_hand),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 val lat = sighting.latitude
                 val lng = sighting.longitude
                 if (myLocation != null && lat != null && lng != null) {

@@ -6,6 +6,39 @@
     <string name="nav_capture">Post</string>
     <string name="nav_messages">Messages</string>
     <string name="nav_activity">Activity</string>
+    <string name="nav_map">Map</string>
     <string name="nav_profile">Profile</string>
+
+    <!-- How Sightings works (help) -->
+    <string name="help_title">How Sightings works</string>
+    <string name="help_back">Back</string>
+    <string name="help_intro">Sightings is for sharing what you find in nature: birds, plants, insects, fungi and more. Here is what each icon does and how to do the main things. You can open this again from the (i) on the Feed.</string>
+    <string name="help_icons_section">What the icons mean</string>
+    <string name="help_feed_title">Feed</string>
+    <string name="help_feed">For you shows sightings from people you follow and the categories you picked (Popular when you are not logged in). Explore lets you search sightings or people, filter by category and sort them, for example by Nearby.</string>
+    <string name="help_map_title">Map</string>
+    <string name="help_map">Every sighting with a location. Zoom in to see photos instead of dots. When pins are in the same spot, use the ‹ › arrows to go through them. Tap a sighting to open it.</string>
+    <string name="help_post_title">Post</string>
+    <string name="help_post">Publish a sighting: a photo, a title, a category and, if you like, a description and a sound recording.</string>
+    <string name="help_messages_title">Messages</string>
+    <string name="help_messages">Private conversations with other users, including sightings they send you.</string>
+    <string name="help_profile_title">Profile</string>
+    <string name="help_profile">Your sightings, followers and badges. From here you edit your profile and interests, open your lists and see your statistics.</string>
+    <string name="help_activity_title">Bell (Activity)</string>
+    <string name="help_activity">Likes, comments, ratings, new followers and new sightings from people you follow. The number is what you have not seen yet.</string>
+    <string name="help_howto_section">How do I…</string>
+    <string name="help_live_title">…post a Live or an Imported sighting?</string>
+    <string name="help_live">Take a photo in Post and it is Live: the app also records where you were, which way you were facing, the light and the air pressure. A photo from your gallery is Imported and has no field data, but you can mark on a map where it was taken; it then shows \"location set by hand\".</string>
+    <string name="help_find_title">…find someone?</string>
+    <string name="help_find">In Explore, switch to People and type their username. Tap a name, here or on any sighting, to open the profile, where you can follow them or send a message.</string>
+    <string name="help_rate_title">…rate, like or comment?</string>
+    <string name="help_rate">Open a sighting. Tap a star or slide your finger along the stars to rate it, and tap Remove to take your rating back. The heart likes it, and comments are at the bottom. You need to be logged in.</string>
+    <string name="help_share_title">…save, share or report a sighting?</string>
+    <string name="help_share">On a sighting, save it to one of your lists, send it to someone in Messages, or see it on the map. If something is wrong with it, like its location, tap Report and pick the reason. Reports are anonymous.</string>
+    <string name="help_offline_title">…use it without signal?</string>
+    <string name="help_offline">Sightings you have already seen stay on the phone. A sighting you post offline waits and is published by itself when you are back online. Things that need the server, like liking or sending a message, are turned off until then.</string>
+    <string name="help_badges_title">…earn badges?</string>
+    <string name="help_badges">By using the app: posting, recording live sightings in different places, rating, commenting and getting followers. See your progress in Profile, My statistics.</string>
+    <string name="help_done">Got it</string>
 
 </resources>

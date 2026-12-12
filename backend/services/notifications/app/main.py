@@ -23,7 +23,9 @@ KEEP_PER_USER = 200  # older ones are pruned so an inbox never grows without bou
 # not flood someone's inbox: a repeat from the same person, about the same thing, within this
 # window updates the existing notification instead of adding a new one (and so no new phone
 # notification). Comments, messages and new sightings are always new content, never merged.
-COLLAPSIBLE = {"LIKE", "RATING", "FOLLOW"}
+COLLAPSIBLE = {"LIKE", "RATING", "FOLLOW", "REPORT"}
+# Reports come without an actor (they are anonymous), so they merge per sighting instead.
+ANONYMOUS = {"REPORT"}
 COLLAPSE_WINDOW = timedelta(hours=24)
 
 
@@ -144,9 +146,13 @@ def receive_event(event: EventIn, session: Session = Depends(get_session)) -> di
 
 
 def _recent_duplicate(session: Session, user_id: int, event: EventIn) -> Notification | None:
-    """The same reaction from the same person on the same thing, recently, if there is one."""
-    if event.type not in COLLAPSIBLE or event.actor_id is None:
+    """The same reaction from the same person on the same thing, recently, if there is one.
+    Anonymous reactions (reports) only need the same thing."""
+    if event.type not in COLLAPSIBLE or (event.actor_id is None and event.type not in ANONYMOUS):
         return None
+    same_actor = (
+        col(Notification.actor_id).is_(None) if event.actor_id is None else Notification.actor_id == event.actor_id
+    )
     same_target = (
         col(Notification.sighting_id).is_(None)
         if event.sighting_id is None
@@ -157,7 +163,7 @@ def _recent_duplicate(session: Session, user_id: int, event: EventIn) -> Notific
         .where(
             Notification.user_id == user_id,
             Notification.type == event.type,
-            Notification.actor_id == event.actor_id,
+            same_actor,
             same_target,
         )
         .order_by(col(Notification.id).desc())

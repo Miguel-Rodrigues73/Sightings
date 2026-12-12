@@ -28,5 +28,8 @@ android/.idea/*
 .DS_Store
 .vscode/
 
+# Demo photos: shared with permission for the demo, not for publishing
+backend/scripts/demo_photos/
+
 # Leftovers to delete by hand
 _to_delete/

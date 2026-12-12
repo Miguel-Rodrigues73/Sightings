@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feed_title">Sightings</string>
-    <string name="action_find_people">People</string>
-    <string name="action_map">Map</string>
+    <string name="cd_help">How Sightings works</string>
+    <string name="cd_activity">Activity (notifications)</string>
     <string name="tab_for_you">For you</string>
     <string name="tab_popular">Popular</string>
     <string name="tab_explore">Explore</string>
-    <string name="search_hint">Search sightings or people</string>
+    <string name="explore_sightings">Sightings</string>
+    <string name="explore_people">People</string>
+    <string name="search_hint">Search sightings</string>
+    <string name="search_hint_people">Search people by username</string>
+    <string name="people_none_found">Nobody matches that name.</string>
     <string name="cd_clear_search">Clear search</string>
     <string name="filter_all">All</string>
     <string name="feed_hint_visitor">Most popular sightings right now. Log in for a feed based on who you follow and what you like.</string>

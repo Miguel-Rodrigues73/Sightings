@@ -69,9 +69,11 @@ class InboxSync(
             .first()[key]
         if (lastNotified != null && unread.latestId > lastNotified) {
             val fresh = notifications.list(afterId = lastNotified).getOrNull() ?: return@withLock
+            // Only what the user hasn't seen: opening Activity marks everything read and then
+            // refreshes the badges through here, which used to pop up what was just on screen.
             InboxNotifications.show(
                 appContext,
-                fresh.filterNot { it.type == NotificationType.MESSAGE && it.actorId == activeChatUserId },
+                fresh.filterNot { it.read || (it.type == NotificationType.MESSAGE && it.actorId == activeChatUserId) },
             )
         }
         // First run for this user: remember where the inbox is, but don't replay old history.

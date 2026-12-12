@@ -12,6 +12,7 @@
     <string name="map_by_author">%1$s · @%2$s</string>
     <string name="action_directions">Directions</string>
     <string name="action_view">View</string>
+    <string name="map_location_by_hand">Imported · location set by hand</string>
     <string name="map_group_position">%1$d of %2$d</string>
     <string name="cd_previous_here">Previous sighting at this spot</string>
     <string name="cd_next_here">Next sighting at this spot</string>

@@ -69,6 +69,7 @@ class NotificationsViewModelTest {
         assertEquals(DeepLink.OpenUser(2), n(NotificationType.FOLLOW, 2, null).deepLink())
         assertEquals(DeepLink.OpenSighting(9), n(NotificationType.LIKE, 2, 9).deepLink())
         assertEquals(DeepLink.OpenSighting(9), n(NotificationType.NEW_SIGHTING, 2, 9).deepLink())
+        assertEquals(DeepLink.OpenSighting(9), n(NotificationType.REPORT, null, 9).deepLink()) // anonymous
         assertEquals(DeepLink.OpenActivity, n(NotificationType.OTHER, null, null).deepLink())
     }
 

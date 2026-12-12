@@ -92,3 +92,25 @@ def test_repeated_reactions_do_not_flood_the_inbox():
         main.COLLAPSE_WINDOW = main.timedelta(seconds=0)
         assert client.post("/internal/events", json=rate(2), headers=INTERNAL).json() == {"created": 1, "merged": 0}
         main.COLLAPSE_WINDOW = main.timedelta(hours=24)
+
+
+def test_anonymous_reports_merge_per_sighting():
+    with TestClient(app) as client:
+        me = {"Authorization": f"Bearer {create_token(21, 'twentyone')}"}
+
+        def report(sighting_id, reason):
+            body = event([21], "REPORT", f"Your sighting Robin was reported: {reason}", sighting_id, actor_id=None)
+            return client.post("/internal/events", json={**body, "actor_username": "Sightings"}, headers=INTERNAL).json()
+
+        # two people report the same sighting: one notification, with the latest reason
+        assert report(50, "wrong location") == {"created": 1, "merged": 0}
+        assert report(50, "wrong category") == {"created": 0, "merged": 1}
+        # another sighting is news
+        assert report(51, "spam or not a real sighting") == {"created": 1, "merged": 0}
+
+        inbox = client.get("/notifications", headers=me).json()
+        reports = [n for n in inbox if n["type"] == "REPORT"]
+        assert len(reports) == 2
+        assert all(n["actor_id"] is None for n in reports)  # nobody's profile to open
+        assert next(n for n in reports if n["sighting_id"] == 50)["text"].endswith("wrong category")
+

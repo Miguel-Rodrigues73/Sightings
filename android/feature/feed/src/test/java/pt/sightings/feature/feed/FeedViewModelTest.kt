@@ -31,6 +31,7 @@ import pt.sightings.core.data.model.Session
 import pt.sightings.core.data.model.Sighting
 import pt.sightings.core.data.model.SightingSource
 import pt.sightings.core.data.model.SortOrder
+import pt.sightings.core.data.model.UserSummary
 import pt.sightings.core.data.repository.SightingRepository
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -133,6 +134,54 @@ class FeedViewModelTest {
         viewModel.onSortSelected(SortOrder.POPULAR)
         advanceUntilIdle()
         assertNull(viewModel.uiState.value.filters.near)
+    }
+
+    @Test
+    fun `people mode searches users with the same search box`() = runTest(dispatcher) {
+        val searched = mutableListOf<String>()
+        val viewModel = FeedViewModel(
+            FakeSightingRepository(listOf(sighting(1, Category.BIRD))), MutableStateFlow(null), online,
+            searchPeople = { query ->
+                searched += query
+                Result.success(listOf(UserSummary(id = 7, username = "ana_birds", bio = "")))
+            },
+        )
+        startCollecting(viewModel)
+        viewModel.onTabSelected(FeedTab.EXPLORE)
+
+        // Typing in Sightings mode doesn't search people.
+        viewModel.onQueryChange("ana")
+        advanceUntilIdle()
+        assertTrue(searched.isEmpty())
+
+        // Switching keeps the text and searches it once (after the debounce).
+        viewModel.onExploreModeSelected(ExploreMode.PEOPLE)
+        advanceUntilIdle()
+        val state = viewModel.uiState.value
+        assertEquals(ExploreMode.PEOPLE, state.exploreMode)
+        assertEquals("ana", state.filters.query)
+        assertEquals(listOf("ana"), searched)
+        assertEquals(listOf("ana_birds"), state.people.map { it.username })
+        assertFalse(state.isRefreshing)
+    }
+
+    @Test
+    fun `people search failing offline shows the error, and sightings mode keeps its own`() = runTest(dispatcher) {
+        val viewModel = FeedViewModel(
+            FakeSightingRepository(listOf(sighting(1, Category.BIRD))), MutableStateFlow(null), online,
+            searchPeople = { Result.failure(AppException(ErrorKind.NETWORK)) },
+        )
+        startCollecting(viewModel)
+        viewModel.onTabSelected(FeedTab.EXPLORE)
+        viewModel.onExploreModeSelected(ExploreMode.PEOPLE)
+        advanceUntilIdle()
+        assertEquals(ErrorKind.NETWORK, viewModel.uiState.value.error)
+        assertTrue(viewModel.uiState.value.people.isEmpty())
+
+        viewModel.onExploreModeSelected(ExploreMode.SIGHTINGS)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.error) // the sightings refresh worked
+        assertEquals(1, viewModel.uiState.value.items.size)
     }
 
     @Test

@@ -6,6 +6,8 @@ Usage (backend running, demo users seeded):
   python scripts/act_as.py rui.trails like    12
   python scripts/act_as.py rui.trails comment 12 "Great shot!"
   python scripts/act_as.py rui.trails follow  tiago_wild
+  python scripts/act_as.py rui.trails report  12 WRONG_LOCATION
+    (reasons: INAPPROPRIATE, WRONG_LOCATION, WRONG_CATEGORY, SPAM)
 Needs: pip install httpx
 """
 import argparse
@@ -19,9 +21,9 @@ PASSWORD = "password123"
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("actor", help="username to act as (password: password123)")
-    parser.add_argument("action", choices=["message", "share", "like", "comment", "follow"])
-    parser.add_argument("target", help="a username (message, share, follow) or a sighting id (like, comment)")
-    parser.add_argument("extra", nargs="?", default="", help="message or comment text, or the sighting id to share")
+    parser.add_argument("action", choices=["message", "share", "like", "comment", "follow", "report"])
+    parser.add_argument("target", help="a username (message, share, follow) or a sighting id (like, comment, report)")
+    parser.add_argument("extra", nargs="?", default="", help="message or comment text, the sighting id to share, or the report reason")
     parser.add_argument("--base", default="http://localhost:8080")
     args = parser.parse_args()
 
@@ -47,6 +49,9 @@ def main() -> None:
     elif args.action == "comment":
         body = {"text": args.extra or "Great find!"}
         response = api.post(f"/api/engagement/sightings/{int(args.target)}/comments", json=body, headers=headers)
+    elif args.action == "report":
+        body = {"reason": (args.extra or "WRONG_LOCATION").upper()}
+        response = api.put(f"/api/engagement/sightings/{int(args.target)}/report", json=body, headers=headers)
     else:
         response = api.post(f"/api/users/{user_id(args.target)}/follow", headers=headers)
 

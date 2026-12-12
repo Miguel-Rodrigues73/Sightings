@@ -96,7 +96,21 @@ data class Engagement(
     val myRating: Int?,
     /** null for visitors. */
     val likedByMe: Boolean?,
+    /** Reports per reason, public (reasons nobody used are left out). */
+    val reportCounts: Map<ReportReason, Int> = emptyMap(),
+    /** Your own report's reason; null for visitors or if you haven't reported it. */
+    val myReport: ReportReason? = null,
 )
+
+/** Why someone flags a sighting. Reports are anonymous to the author. */
+enum class ReportReason {
+    INAPPROPRIATE, WRONG_LOCATION, WRONG_CATEGORY, SPAM;
+
+    companion object {
+        /** null for a reason this app version doesn't know (ignored rather than misread). */
+        fun from(value: String): ReportReason? = entries.firstOrNull { it.name == value }
+    }
+}
 
 data class Comment(
     val id: Long,
@@ -179,7 +193,7 @@ data class ChatMessage(
 // --- notifications (notifications-service) --------------------------------------------------
 
 enum class NotificationType {
-    FOLLOW, LIKE, COMMENT, RATING, NEW_SIGHTING, MESSAGE, OTHER;
+    FOLLOW, LIKE, COMMENT, RATING, NEW_SIGHTING, MESSAGE, REPORT, OTHER;
 
     companion object {
         fun from(value: String): NotificationType = entries.firstOrNull { it.name == value } ?: OTHER

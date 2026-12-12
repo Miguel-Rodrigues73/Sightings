@@ -40,7 +40,7 @@ as imported.
 |---|---|
 | Registered and unregistered users | users-service JWT auth; app guest mode, login prompt on protected actions |
 | View and search contents | sightings-service `GET /sightings?q=`; feature:feed |
-| View and search users | users-service `GET /users?q=`; feature:profile |
+| View and search users | users-service `GET /users?q=`; feature:feed (Explore, People mode), feature:profile |
 | Profile with username, description, published contents | users-service + sightings-service `author_id` filter; feature:profile |
 | Contents categorised | `category` field, fixed category list |
 | Visitor ordering by ratings, views, interactions | `sort=popular` (popularity score) on Explore |
@@ -49,12 +49,12 @@ as imported.
 | Comment, rate (0–5 stars), like | engagement-service; feature:sighting |
 | Named interest/favourite lists | lists-service; feature:lists |
 | Share contents with other users | messages-service (message with `sighting_id`) + Android share sheet |
-| Publish from local data or live data | gallery import (`source=IMPORTED`) or live capture (`source=LIVE`) |
+| Publish from local data or live data | gallery import (`source=IMPORTED`, optional location set by hand on a map) or live capture (`source=LIVE`, GPS) |
 | Contents characterised by type and metrics | category, source, sensor metadata, counters |
 | Sortable by date, rating, interactions, views, distance | `sort=recent|rating|interactions|views|popular|nearby` |
 | Live recording uses device hardware | camera, Fused Location (GPS), rotation vector (compass), light, pressure |
 | History + statistics dashboard | stats-service aggregates; feature:dashboard |
-| Social tools: follow, likes, ratings, messaging | users, engagement, messages services |
+| Social tools: follow, likes, ratings, messaging, reporting | users, engagement, messages services |
 | Notifications | notifications-service + WorkManager polling + local notifications |
 | (optional) Offline contents | Room cache for feeds, sighting details and own profile |
 | (optional) Adapt to connectivity | connectivity observer: offline banner, online-only actions disabled, publish queued |
@@ -151,22 +151,32 @@ endpoint, so sorting never needs a cross-service join.
 | PUT | `/internal/sightings/{id}/counters` | set comment/like/rating counters |
 | GET | `/internal/sightings/{id}` | `{id, author_id}` lookup for other services |
 
-### 4.3 engagement-service (comments, ratings, likes)
+### 4.3 engagement-service (comments, ratings, likes, reports)
 
 ```
 comments(id PK, sighting_id, author_id, author_username, text, created_at)
 ratings(sighting_id, user_id, stars 0..5, created_at)     PK(sighting_id, user_id)
 likes(sighting_id, user_id, created_at)                   PK(sighting_id, user_id)
+reports(sighting_id, user_id, reason, created_at)         PK(sighting_id, user_id)
+reason ∈ INAPPROPRIATE | WRONG_LOCATION | WRONG_CATEGORY | SPAM
 ```
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/engagement/sightings/{id}` | `{comment_count, like_count, rating_avg, rating_count, my_rating?, liked_by_me?}` |
+| GET | `/api/engagement/sightings/{id}` | `{comment_count, like_count, rating_avg, rating_count, my_rating?, liked_by_me?, report_counts{reason: n}, my_report?}` |
 | GET / POST | `/api/engagement/sightings/{id}/comments` | list / add 🔒 |
 | PUT | `/api/engagement/sightings/{id}/rating` 🔒 | `{stars}` (0–5; replaces your previous rating) |
 | DELETE | `/api/engagement/sightings/{id}/rating` 🔒 | remove your rating (it leaves the average) |
 | PUT / DELETE | `/api/engagement/sightings/{id}/like` 🔒 | like / unlike |
+| PUT | `/api/engagement/sightings/{id}/report` 🔒 | `{reason}`: flag it (not your own; reporting again changes the reason); the author is notified anonymously |
+| DELETE | `/api/engagement/sightings/{id}/report` 🔒 | withdraw your report |
 | GET | `/internal/engagement/histogram?sighting_ids=` | ratings histogram 0..5 |
+
+**Reports** are anonymous: the author's notification has no `actor_id` and names no one. Its text sums
+up every report so far ("Your sighting X was reported by 2 people: wrong location, spam or not a real
+sighting"), since the inbox merges them into one notification per sighting. Counts per
+reason are public, and the app warns readers once 2 or more people gave the same reason. There is no
+moderator console; a real deployment would add a review queue and hide content past a threshold.
 
 ### 4.4 lists-service (favourite lists)
 
@@ -205,7 +215,7 @@ delivered (graceful degradation).
 
 ```
 notifications(id PK, user_id, type, actor_id?, actor_username, text, sighting_id?, created_at, read)
-type ∈ NEW_SIGHTING | COMMENT | RATING | LIKE | FOLLOW | MESSAGE
+type ∈ NEW_SIGHTING | COMMENT | RATING | LIKE | FOLLOW | MESSAGE | REPORT
 ```
 
 | Method | Path | Description |
@@ -219,9 +229,11 @@ type ∈ NEW_SIGHTING | COMMENT | RATING | LIKE | FOLLOW | MESSAGE
 **No flooding:** reactions that can be undone and redone (LIKE, RATING, FOLLOW) are merged: a repeat from the
 same person about the same sighting (or the same follow) within 24 h updates the existing notification's text
 (e.g. the new number of stars) instead of adding one, so no new phone notification either. Comments, messages
-and new sightings are always new content and never merged. The response says `{created, merged}`.
+and new sightings are always new content and never merged. Reports are anonymous (no actor), so they merge
+per sighting: several reports on one sighting within 24 h are one notification with the latest reason.
+The response says `{created, merged}`.
 
-Producers: sightings (new sighting → followers), engagement (comment, rating, like → author),
+Producers: sightings (new sighting → followers), engagement (comment, rating, like, report → author),
 users (follow), messages (message or shared sighting → recipient). `actor_id` and
 `sighting_id` let the app open the right screen (chat, profile or sighting).
 
@@ -253,7 +265,7 @@ depends on is down, its `current` is `null` ("can't check right now") and the re
 | Sound hunter | 3 sightings with a recorded sound | sightings |
 | Birder · Botanist | 5 bird · 5 plant sightings | sightings |
 | All-rounder | sightings in 5 categories | sightings |
-| Explorer | two sightings ≥ 10 km apart (haversine) | sightings |
+| Explorer | two live sightings ≥ 10 km apart (haversine; hand-set locations don't count) | sightings |
 | Crowd favourite | 10 likes on one sighting | sightings (denormalised counter) |
 | Critic · Commentator | 10 ratings · 10 comments given | engagement |
 | Well followed | 5 followers | users |
@@ -269,14 +281,14 @@ repository providers and ViewModel factories).
 
 | Module | Content |
 |---|---|
-| `:app` | Application + AppContainer, MainActivity (deep links), NavHost, bottom bar with badges |
+| `:app` | Application + AppContainer, MainActivity (deep links), NavHost, icon-only bottom bar (Feed, Map, Post, Messages, Profile) with badges, help screen (How Sightings works, shown once on the first start) |
 | `:core:data` | domain models, Retrofit APIs + DTOs, Room cache, DataStore session, repositories, connectivity observer, upload queue worker, inbox poller + system notifications |
 | `:core:ui` | theme, shared composables (sighting card and tile, banners, avatar, achievement badges, sound player), window-size helper |
 | `:feature:auth` | login, register (with interests) |
-| `:feature:feed` | For you / Explore, search, category filter, sort |
-| `:feature:sighting` | detail, comments, tap-or-slide rating (0–5) with remove, like, add to list, share |
-| `:feature:capture` | camera capture, gallery import, permissions, location + sensors, publish |
-| `:feature:profile` | profile, edit profile, follow, followers/following, user search |
+| `:feature:feed` | For you / Explore, one search box for sightings or people, category filter, sort |
+| `:feature:sighting` | detail, comments, tap-or-slide rating (0–5) with remove, like, add to list, share, report (with warnings once 2+ people agree) |
+| `:feature:capture` | camera capture, gallery import (with an optional location set by hand on a map), permissions, location + sensors, publish |
+| `:feature:profile` | profile, edit profile, follow, followers/following |
 | `:feature:lists` | favourite lists |
 | `:feature:messages` | conversations, chat, send a sighting to someone |
 | `:feature:notifications` | activity inbox, notification permission |

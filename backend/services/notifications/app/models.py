@@ -12,7 +12,7 @@ class Notification(SQLModel, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(index=True)  # who receives it
-    type: str = Field(max_length=20)  # FOLLOW, LIKE, COMMENT, RATING, NEW_SIGHTING, MESSAGE
+    type: str = Field(max_length=20)  # FOLLOW, LIKE, COMMENT, RATING, NEW_SIGHTING, MESSAGE, REPORT
     actor_id: int | None = None  # who did it (opens their profile or the chat)
     actor_username: str = Field(max_length=40)
     text: str = Field(max_length=300)

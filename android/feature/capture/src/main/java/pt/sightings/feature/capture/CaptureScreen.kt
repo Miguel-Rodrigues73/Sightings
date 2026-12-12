@@ -174,6 +174,8 @@ fun CaptureRoute(viewModel: CaptureViewModel, modifier: Modifier = Modifier) {
         onStopRecording = viewModel::onStopRecording,
         onRemoveSound = viewModel::onRemoveSound,
         onMessageShown = viewModel::onMessageShown,
+        onManualLocationSet = viewModel::onManualLocationSet,
+        onManualLocationCleared = viewModel::onManualLocationCleared,
         modifier = modifier,
     )
 }
@@ -197,6 +199,8 @@ fun CaptureScreen(
     onStopRecording: () -> Unit,
     onRemoveSound: () -> Unit,
     onMessageShown: () -> Unit,
+    onManualLocationSet: (latitude: Double, longitude: Double) -> Unit,
+    onManualLocationCleared: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
@@ -286,7 +290,19 @@ fun CaptureScreen(
                         Text(stringResource(R.string.capture_other_photo))
                     }
                 }
-                RecordedData(state)
+                var pickingLocation by rememberSaveable { mutableStateOf(false) }
+                RecordedData(state, onAddLocation = { pickingLocation = true }, onClearLocation = onManualLocationCleared)
+                if (pickingLocation) {
+                    LocationPickerDialog(
+                        initial = state.fieldData?.location,
+                        here = state.liveLocation,
+                        onConfirm = { lat, lng ->
+                            onManualLocationSet(lat, lng)
+                            pickingLocation = false
+                        },
+                        onDismiss = { pickingLocation = false },
+                    )
+                }
                 if (state.canRecordSound) SoundSection(state, onRecordSound, onStopRecording, onRemoveSound)
 
                 // --- details ---
@@ -442,13 +458,27 @@ private fun SoundSection(
 }
 
 @Composable
-private fun RecordedData(state: CaptureUiState) {
+private fun RecordedData(state: CaptureUiState, onAddLocation: () -> Unit, onClearLocation: () -> Unit) {
     val data = state.fieldData ?: return
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (state.source == SightingSource.IMPORTED) {
                 Text(stringResource(R.string.capture_imported_title), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(R.string.capture_imported_body), style = MaterialTheme.typography.bodySmall)
+                // No sensor data, but you can say where it was taken: marked as set by hand.
+                val manual = data.location
+                if (manual == null) {
+                    OutlinedButton(onClick = onAddLocation) { Text(stringResource(R.string.capture_add_location)) }
+                } else {
+                    Reading(
+                        R.string.capture_manual_location,
+                        String.format(Locale.US, "%.5f, %.5f", manual.latitude, manual.longitude),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = onAddLocation) { Text(stringResource(R.string.capture_change_location)) }
+                        TextButton(onClick = onClearLocation) { Text(stringResource(R.string.capture_remove_location)) }
+                    }
+                }
                 return@Column
             }
             Text(stringResource(R.string.capture_recorded_title), style = MaterialTheme.typography.titleSmall)

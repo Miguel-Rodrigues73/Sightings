@@ -50,7 +50,8 @@ def test_comments_ratings_likes_and_histogram():
 
         summary = client.get("/engagement/sightings/5", headers=ANA).json()
         assert summary == {"sighting_id": 5, "comment_count": 1, "like_count": 0, "rating_count": 2,
-                           "rating_avg": 2.5, "my_rating": 5, "liked_by_me": False}
+                           "rating_avg": 2.5, "my_rating": 5, "liked_by_me": False,
+                           "report_counts": {}, "my_report": None}
 
         # histogram for the dashboard (internal only)
         assert client.get("/internal/engagement/histogram", params={"sighting_ids": "5"}).status_code == 403
@@ -68,3 +69,55 @@ def test_comments_ratings_likes_and_histogram():
         assert summary["my_rating"] is None and summary["rating_count"] == 1 and summary["rating_avg"] == 0
         assert client.delete("/engagement/sightings/5/rating", headers=ANA).status_code == 200  # idempotent
         assert client.get("/internal/engagement/users/1/given", headers=INTERNAL).json()["ratings"] == 0
+
+
+def test_reports_are_anonymous_one_per_person_and_counted_publicly(monkeypatch):
+    from app import main
+
+    sent = []
+    monkeypatch.setattr(main, "lookup_sighting", lambda sighting_id: ("ok", {"author_id": 3, "title": "Egret"}))
+    monkeypatch.setattr(main, "notify", lambda *args: sent.append(args))
+    eva = {"Authorization": f"Bearer {create_token(3, 'eva')}"}
+    with TestClient(app) as client:
+        url = "/engagement/sightings/40/report"
+        # not your own sighting, not as a visitor, only known reasons
+        assert client.put(url, json={"reason": "SPAM"}, headers=eva).status_code == 403
+        assert client.put(url, json={"reason": "SPAM"}).status_code == 401
+        assert client.put(url, json={"reason": "UGLY"}, headers=ANA).status_code == 422
+
+        out = client.put(url, json={"reason": "WRONG_LOCATION"}, headers=ANA).json()
+        assert out["my_report"] == "WRONG_LOCATION" and out["report_counts"] == {"WRONG_LOCATION": 1}
+        # reporting again changes the reason (still one report); the same reason changes nothing
+        out = client.put(url, json={"reason": "WRONG_CATEGORY"}, headers=ANA).json()
+        assert out["report_counts"] == {"WRONG_CATEGORY": 1}
+        client.put(url, json={"reason": "WRONG_CATEGORY"}, headers=ANA)
+        client.put(url, json={"reason": "WRONG_LOCATION"}, headers=RUI)
+
+        # everyone sees the counts; only you see your own report
+        visitor = client.get("/engagement/sightings/40").json()
+        assert visitor["report_counts"] == {"WRONG_CATEGORY": 1, "WRONG_LOCATION": 1}
+        assert visitor["my_report"] is None
+
+        # the author is told on every change, never by whom; each text sums up all reports so far
+        # (the inbox merges them into one notification)
+        assert [args[3] for args in sent] == [
+            "Your sighting Egret was reported: wrong location",
+            "Your sighting Egret was reported: wrong category",
+            "Your sighting Egret was reported by 2 people: wrong location, wrong category",
+        ]
+        for user_ids, type_, actor_username, text, sighting_id, actor_id in sent:
+            assert (user_ids, type_, actor_username, sighting_id, actor_id) == ([3], "REPORT", "Sightings", 40, None)
+
+        # taking it back
+        out = client.delete(url, headers=ANA).json()
+        assert out["my_report"] is None and out["report_counts"] == {"WRONG_LOCATION": 1}
+        assert client.delete(url, headers=ANA).status_code == 200  # idempotent
+
+
+
+def test_report_text_sums_up_every_reason():
+    from app.main import report_text
+
+    assert report_text("Egret", {"SPAM": 1, "WRONG_LOCATION": 2}) == (
+        "Your sighting Egret was reported by 3 people: wrong location (2), spam or not a real sighting"
+    )

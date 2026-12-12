@@ -46,10 +46,16 @@ def _km_between(a: dict, b: dict) -> float:
 
 
 def _spread_km(i: Inputs) -> int | None:
-    """Furthest distance between two of the user's sightings (newest 200 with a location)."""
+    """Furthest distance between two of the user's live sightings (newest 200 with a GPS fix).
+
+    Only LIVE sightings count: an imported photo's location is set by hand on a map, so it
+    would make the badge free to earn."""
     if i.sightings is None:
         return None
-    placed = [s for s in i.sightings if s.get("latitude") is not None and s.get("longitude") is not None][:200]
+    placed = [
+        s for s in i.sightings
+        if s.get("source") == "LIVE" and s.get("latitude") is not None and s.get("longitude") is not None
+    ][:200]
     return int(max((_km_between(a, b) for n, a in enumerate(placed) for b in placed[n + 1:]), default=0))
 
 
@@ -72,7 +78,7 @@ BADGES: list[tuple[str, str, str, int, Callable[[Inputs], int | None]]] = [
     ("BIRDER", "Birder", "Publish 5 bird sightings", 5, _category("BIRD")),
     ("BOTANIST", "Botanist", "Publish 5 plant sightings", 5, _category("PLANT")),
     ("ALL_ROUNDER", "All-rounder", "Publish sightings in 5 different categories", 5, _categories),
-    ("EXPLORER", "Explorer", "Record sightings at least 10 km apart", 10, _spread_km),
+    ("EXPLORER", "Explorer", "Record live sightings at least 10 km apart", 10, _spread_km),
     ("CROWD_FAVOURITE", "Crowd favourite", "Get 10 likes on one sighting", 10, _most_liked),
     ("CRITIC", "Critic", "Rate 10 sightings", 10, _given("ratings")),
     ("COMMENTATOR", "Commentator", "Write 10 comments", 10, _given("comments")),

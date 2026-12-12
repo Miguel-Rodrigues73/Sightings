@@ -11,14 +11,14 @@ from common.clients import internal_send, notify
 from common.config import INTERNAL_TIMEOUT_SECONDS, INTERNAL_TOKEN, SIGHTINGS_URL
 from common.db import as_utc, engine, get_session
 
-from .models import Comment, Like, Rating
-from .schemas import CommentIn, CommentOut, EngagementOut, GivenOut, HistogramOut, RatingIn
+from .models import Comment, Like, Rating, Report
+from .schemas import CommentIn, CommentOut, EngagementOut, GivenOut, HistogramOut, RatingIn, ReportIn
 
 log = logging.getLogger(__name__)
 
 app = create_app(
     title="Sightings · engagement-service",
-    description="Comments, 0-5 star ratings and likes. Pushes the resulting counters to "
+    description="Comments, 0-5 star ratings, likes and reports. Pushes the resulting counters to "
     "sightings-service so feeds can be sorted by rating and interactions.",
 )
 
@@ -99,11 +99,18 @@ def summary(
     session: Session = Depends(get_session),
 ) -> EngagementOut:
     comments, likes, rating_count, rating_sum = _counts(session, sighting_id)
-    my_rating = liked_by_me = None
+    my_rating = liked_by_me = my_report = None
     if viewer is not None:
         rating = session.get(Rating, (sighting_id, viewer.id))
         my_rating = rating.stars if rating else None
         liked_by_me = session.get(Like, (sighting_id, viewer.id)) is not None
+        report = session.get(Report, (sighting_id, viewer.id))
+        my_report = report.reason if report else None
+    report_counts = dict(
+        session.exec(
+            select(Report.reason, func.count()).where(Report.sighting_id == sighting_id).group_by(Report.reason)
+        ).all()
+    )
     return EngagementOut(
         sighting_id=sighting_id,
         comment_count=comments,
@@ -112,6 +119,8 @@ def summary(
         rating_avg=round(rating_sum / rating_count, 2) if rating_count else 0.0,
         my_rating=my_rating,
         liked_by_me=liked_by_me,
+        report_counts=report_counts,
+        my_report=my_report,
     )
 
 
@@ -260,6 +269,73 @@ def unlike(
         session.delete(existing)
         session.commit()
         background.add_task(sync_counters, sighting_id)
+    return summary(sighting_id, me, session)
+
+
+# --- reports -------------------------------------------------------------------------------
+
+REPORT_TEXT = {
+    "INAPPROPRIATE": "inappropriate content",
+    "WRONG_LOCATION": "wrong location",
+    "WRONG_CATEGORY": "wrong category",
+    "SPAM": "spam or not a real sighting",
+}
+
+
+@app.put("/engagement/sightings/{sighting_id}/report", response_model=EngagementOut, tags=["reports"])
+def report(
+    sighting_id: int,
+    body: ReportIn,
+    background: BackgroundTasks,
+    me: CurrentUser = Depends(require_user),
+    session: Session = Depends(get_session),
+) -> EngagementOut:
+    """Flag a sighting. One report per person: reporting again only changes the reason."""
+    ref = require_sighting(sighting_id)
+    if ref is not None and ref["author_id"] == me.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't report your own sighting")
+    existing = session.get(Report, (sighting_id, me.id))
+    if existing is not None and existing.reason == body.reason:
+        return summary(sighting_id, me, session)  # nothing changed, nothing to tell
+    if existing is None:
+        session.add(Report(sighting_id=sighting_id, user_id=me.id, reason=body.reason))
+    else:
+        existing.reason = body.reason
+        session.add(existing)
+    session.commit()
+    out = summary(sighting_id, me, session)
+    if ref is not None:
+        # Anonymous: no actor id, so the author can't open the reporter's profile. The inbox merges
+        # reports on the same sighting into one notification, so its text sums up all of them.
+        background.add_task(
+            notify, [ref["author_id"]], "REPORT", "Sightings", report_text(ref["title"], out.report_counts),
+            sighting_id, None,
+        )
+    return out
+
+
+def report_text(title: str, counts: dict[str, int]) -> str:
+    """'Your sighting X was reported by 3 people: wrong location (2), spam or not a real sighting'."""
+    total = sum(counts.values())
+    reasons = ", ".join(
+        REPORT_TEXT[reason] + (f" ({counts[reason]})" if counts[reason] > 1 else "")
+        for reason in REPORT_TEXT  # a fixed order
+        if counts.get(reason)
+    )
+    who = "" if total == 1 else f" by {total} people"
+    return f"Your sighting {title} was reported{who}: {reasons}"
+
+
+@app.delete("/engagement/sightings/{sighting_id}/report", response_model=EngagementOut, tags=["reports"])
+def withdraw_report(
+    sighting_id: int,
+    me: CurrentUser = Depends(require_user),
+    session: Session = Depends(get_session),
+) -> EngagementOut:
+    existing = session.get(Report, (sighting_id, me.id))
+    if existing is not None:
+        session.delete(existing)
+        session.commit()
     return summary(sighting_id, me, session)
 
 

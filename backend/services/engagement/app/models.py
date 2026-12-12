@@ -33,3 +33,16 @@ class Like(SQLModel, table=True):
     sighting_id: int = Field(primary_key=True)
     user_id: int = Field(primary_key=True)
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class Report(SQLModel, table=True):
+    """One report per user per sighting (reporting again changes the reason). Reports are
+    anonymous: the author is told what was reported, never by whom."""
+
+    __tablename__ = "reports"
+
+    sighting_id: int = Field(primary_key=True)
+    user_id: int = Field(primary_key=True)
+    reason: str = Field(max_length=20)  # INAPPROPRIATE, WRONG_LOCATION, WRONG_CATEGORY, SPAM
+    created_at: datetime = Field(default_factory=utcnow)
+

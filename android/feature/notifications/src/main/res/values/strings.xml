@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="activity_title">Activity</string>
+    <string name="cd_back">Back</string>
     <string name="activity_empty">Nothing yet. You\'ll see new followers, likes, comments, ratings, messages and new sightings from people you follow.</string>
     <string name="activity_permission_text">Turn on notifications to hear about new activity while the app is closed.</string>
     <string name="activity_permission_button">Turn on</string>

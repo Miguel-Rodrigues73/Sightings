@@ -106,7 +106,7 @@ interface SightingsApi {
     ): SightingDto
 }
 
-/** engagement-service: comments, ratings, likes. */
+/** engagement-service: comments, ratings, likes, reports. */
 interface EngagementApi {
     @GET("api/engagement/sightings/{id}")
     suspend fun summary(@Path("id") sightingId: Long): EngagementDto
@@ -131,6 +131,12 @@ interface EngagementApi {
 
     @DELETE("api/engagement/sightings/{id}/like")
     suspend fun unlike(@Path("id") sightingId: Long): EngagementDto
+
+    @PUT("api/engagement/sightings/{id}/report")
+    suspend fun report(@Path("id") sightingId: Long, @Body body: ReportRequest): EngagementDto
+
+    @DELETE("api/engagement/sightings/{id}/report")
+    suspend fun withdrawReport(@Path("id") sightingId: Long): EngagementDto
 }
 
 /** lists-service: private, named favourite lists. */

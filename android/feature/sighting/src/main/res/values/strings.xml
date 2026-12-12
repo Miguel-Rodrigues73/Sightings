@@ -27,6 +27,7 @@
     <string name="field_data_imported">Imported from the gallery: no sensor data was recorded.</string>
     <string name="field_taken">Taken</string>
     <string name="field_location">Location</string>
+    <string name="field_location_manual">Location (set by hand)</string>
     <string name="field_heading">Facing</string>
     <string name="field_light">Light</string>
     <string name="field_pressure">Air pressure</string>
@@ -57,4 +58,21 @@
     </plurals>
     <string name="cd_send_to_user">Send to someone</string>
     <string name="detail_sound_title">Recorded sound</string>
+
+    <!-- Reports -->
+    <string name="action_report">Report</string>
+    <string name="action_reported">Reported</string>
+    <string name="report_title">Report this sighting</string>
+    <string name="report_reason_inappropriate">Inappropriate content</string>
+    <string name="report_reason_wrong_location">Wrong location</string>
+    <string name="report_reason_wrong_category">Wrong category</string>
+    <string name="report_reason_spam">Spam or not a real sighting</string>
+    <string name="report_anonymous">Reports are anonymous: the author is told what was reported, not by whom.</string>
+    <string name="report_send">Send report</string>
+    <string name="report_update">Change reason</string>
+    <string name="report_withdraw">Withdraw</string>
+    <string name="report_warning_inappropriate">%1$d people reported this as inappropriate</string>
+    <string name="report_warning_location">%1$d people say the location is wrong</string>
+    <string name="report_warning_category">%1$d people say the category is wrong</string>
+    <string name="report_warning_spam">%1$d people say this is spam or not a real sighting</string>
 </resources>

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="cd_back">Back</string>
-    <string name="cd_clear">Clear</string>
     <string name="cd_edit_profile">Edit profile</string>
     <string name="cd_logout">Log out</string>
 
@@ -17,11 +16,8 @@
     <string name="action_save">Save</string>
     <string name="action_my_lists">My lists</string>
 
-    <string name="people_search_title">Find people</string>
     <string name="people_followers_title">Followers</string>
     <string name="people_following_title">Following</string>
-    <string name="people_search_hint">Search by username</string>
-    <string name="people_none_found">Nobody matches that name.</string>
     <string name="people_none">Nobody here yet.</string>
 
     <string name="edit_profile_title">Edit profile</string>

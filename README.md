@@ -16,13 +16,13 @@ docs/       specification (base for the report)
 |---|---|
 | 1. Backend core (users, sightings, gateway) + app skeleton, feeds, offline cache | ✅ done, tested on device |
 | 2. Engagement (comments, 0–5 ratings, likes) + sighting detail, share, maps | ✅ done, tested on device |
-| 3. Profiles, follow/unfollow, followers/following, user search, edit profile | ✅ done, tested on device |
+| 3. Profiles, follow/unfollow, followers/following, user search (now in Explore), edit profile | ✅ done, tested on device |
 | 4. Capture: camera, gallery import, GPS, compass, light, pressure, offline upload queue | ✅ done, tested on device |
 | 5. Favourite lists, delete own sightings, full-photo framing | ✅ done, tested on device |
 | 6. Messages, send a sighting to someone, notifications (inbox, badges, system notifications) | ✅ done, tested on device |
 | 7. Stats dashboard (stats-service + My statistics screen), demo script | ✅ done, tested on device |
 | 8. Landscape layout (side rail, scrolling filters, 2-column feed), profile photos | ✅ done, tested on device |
-| 9. Extras: Nearby sort (GPS) ✅ · Discard on Post ✅ · sound recordings ✅ · achievement badges, slide-to-rate, no notification flooding ✍ written, to test · sightings map ✍ written, to test | in progress |
+| 9. Extras: Nearby sort ✅ · Discard ✅ · sound recordings ✅ · badges, slide-to-rate, no notification flooding ✅ · sightings map ✅ · wordmark, icon-only tabs, Map tab + Activity bell, locations for imported photos ✅ · help screen, people search in Explore ✅ · reporting sightings ✍ to test | in progress |
 | 10. Real demo photos, full reset, report, video | next |
 
 Demo walkthrough, including stopping services to show graceful degradation: [docs/DEMO.md](docs/DEMO.md).
@@ -81,9 +81,12 @@ pip install httpx pillow
 python scripts/seed.py
 ```
 
-Creates 4 users (password `password123`: `ana_birds`, `rui.trails`, `marta_fungi`,
-`tiago_wild`), follows between them, 12 sightings with placeholder images, ratings, likes,
-comments and a few messages.
+Creates 5 users (password `password123`: `ana_birds`, `rui.trails`, `marta_fungi`,
+`tiago_wild`, `ines.travels`), follows between them, 28 sightings (Portugal, a Tanzania safari,
+Bali), ratings, likes, comments (including a "help me identify" thread) and a few messages.
+All of them are **Imported** with a location set by hand and no sensor data; only photos taken
+with the app's camera are Live. The photos come from `scripts/demo_photos/`, which is kept out of
+git (they were shared with permission for the demo); without them the seed uses placeholders.
 
 To show notifications and chat with only one phone, act as another user from the laptop:
 
@@ -92,7 +95,7 @@ python scripts/act_as.py rui.trails message tiago_wild "Did you see the egret?"
 python scripts/act_as.py rui.trails like 12
 ```
 
-(`act_as.py --help` lists all actions: message, share, like, comment, follow.)
+(`act_as.py --help` lists all actions: message, share, like, comment, follow, report.)
 
 ### 4. Open the Android project
 
@@ -105,8 +108,8 @@ Start the emulator, press **Run ▶**. You should see the Popular feed with the 
 
 ### 6. Test the day-1 flow
 
-- [ ] Feed shows the 12 sightings; pull down refreshes
-- [ ] Explore: search "oak", category chips, sort menu all change the list
+- [ ] Feed shows the seeded sightings; pull down refreshes
+- [ ] Explore: search "buffalo", category chips, sort menu all change the list
 - [ ] Profile → Log in as `marta_fungi` → feed tab becomes **For you** (plants, fungi, people she follows)
 - [ ] Register a new account with some interests → lands on a personalised feed
 - [ ] Tap a sighting → detail with photo

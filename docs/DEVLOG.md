@@ -249,3 +249,93 @@ Decisions, problems and fixes during development. Source material for the report
   every pin within a pin's width on screen, and the card gets ‹ 2 of 3 › arrows to step through
   them (the selected pin is always drawn on top).
 
+### Step 11 — Look, navigation and locations for imported photos
+- **Look:** the app's name at the top of the Feed is now a small wordmark in the green of the
+  app icon (#2E6B3F), with the icon's leaf as the dot of the first i (a dotless "ı" with the
+  leaf drawn over it, sized in sp so it scales with the font). The bottom bar (and the side rail
+  sideways) shows icons only, in the same green; TalkBack still reads each tab's name.
+- **Navigation:** the Map became a bottom-bar tab, and Activity (notifications) moved to a bell
+  with the unread count at the top of the Feed. Opened from a sighting, the map still has a back
+  arrow; as a tab it doesn't.
+- **Location for imported photos:** a gallery photo can now get a location marked by hand on a
+  map (pin fixed in the middle, move the map under it; "Use where I am now" jumps to the GPS
+  fix). Live photos keep their GPS location, which can't be edited, so the rule that live
+  recordings use the device's hardware is untouched. No schema change was needed: the source
+  already tells them apart (an imported sighting's location is always hand-set), and the
+  sighting page and map card label it "set by hand". The Explorer badge counts only live (GPS)
+  locations, so it can't be earned by placing pins.
+- **From testing step 11:** the location picker's confirm button sat under the phone's
+  navigation bar (a full-screen dialog reaches under it): the dialog now keeps its content clear
+  of the system bars (`safeDrawingPadding`) and has Done in its top bar too. The bell and the
+  sideways People icon use the theme's light green like the People button, and the tabs are now
+  Feed, Map, Post, Messages, Profile.
+
+### Step 12 — Help screen, people search inside Explore
+- **Help:** "How Sightings works" explains each bottom-bar icon and the bell, then answers the
+  main "how do I…" questions (Live vs Imported, finding people, rating, saving and sharing,
+  offline, badges). It opens from an (i) next to the bell, and by itself once on the first start
+  (a single flag in SharedPreferences: nothing observes it, so DataStore would add nothing). It
+  answers the weak point of icon-only tabs: they are harder to learn than labelled ones.
+- **People search moved into Explore:** one search box with a **Sightings · People** switch
+  instead of a separate People button and screen. The text stays when switching, so the same word
+  can be tried in both. People mode calls users-service as you type (debounced; a new keystroke
+  cancels the last search; an empty box lists everyone, so visitors can browse users too), hides
+  the category and sort chips (they only apply to sightings) and shows one row per user; tapping
+  opens the profile. The spinner and error banner follow the mode, so an offline people search
+  says so instead of showing an empty list. The profile module keeps only followers and
+  following lists. Two new FeedViewModel tests cover the switch and the offline error.
+- **From testing step 12:** on the test phone the dialog's padding didn't keep the picker's old
+  bottom row clear of the navigation bar (a dialog doesn't always get the system-bar insets), so
+  the row is gone: Done and the X are in the top bar, "Use where I am now" is at the top of the
+  map, and the OpenStreetMap credit is drawn by Compose at the top instead of by osmdroid at the
+  bottom.
+
+### Step 13 — Reporting sightings
+- **Why:** hand-set locations (step 11) can be wrong, by mistake or on purpose, and any app where
+  people post content needs a way to flag it.
+- **App:** a **Report** button on the sighting page (not on your own; visitors are asked to log
+  in) opens the choices: Inappropriate content, Wrong location, Wrong category, Spam or not a real
+  sighting. Once sent it reads "Reported"; tapping it again changes the reason or withdraws it.
+  When 2 or more people gave the same reason, the page shows a warning such as "2 people say the
+  location is wrong" (one person alone can't brand a post).
+- **Server:** engagement-service owns reports, like ratings and likes: a `reports` table (one per
+  person per sighting), `PUT/DELETE /engagement/sightings/{id}/report`, and the counts per reason
+  added to the summary the page already loads, so no other service and no phone database changed.
+- **Anonymous:** the author gets a REPORT notification ("Your sighting X was reported: wrong
+  location") with no actor, so it can't lead to the reporter. notifications-service merges
+  anonymous reports per sighting within 24 h, so withdrawing and reporting again can't flood.
+- **Not done (limitation):** no moderator console and no automatic hiding; the author can't move
+  a published location, only delete and post again.
+- Tests: engagement (one per person, reason change, anonymity, counts, withdraw), notifications
+  (anonymous merge), app (warning threshold and order; a report notification opens the sighting).
+  `act_as.py ... report <id> <REASON>` sends one from another demo user.
+
+### Step 14 — Real demo content
+- The seed now posts 28 real photos (shared with permission) instead of coloured placeholders:
+  Portugal (Falcoaria Real in Salvaterra de Magos, the lezíria, Alentejo, Lisbon, Sintra, Gerês,
+  Madeira, the Algarve), a Tanzania safari and Bali, spread over the demo users by their interests
+  plus a new traveller, `ines.travels`.
+- **Honest data:** every seeded sighting is IMPORTED with a hand-set location and no sensor values.
+  The old seed marked its placeholders LIVE with random compass and light readings, which
+  contradicted what Live means (and would have counted toward the Explorer badge). Live sightings
+  in the demo are taken with the phone.
+- Species were checked photo by photo; where unsure, the post says so (marta_fungi's "Help me
+  identify" lichen, answered in the comments as probably crab's-eye lichen).
+- The photos stay out of git (`backend/scripts/demo_photos/` is ignored): they were shared for the
+  demo, not for publishing. Without them the seed falls back to placeholders, still IMPORTED.
+- Skipped: pets at home, a road-killed snake, a caught sailfish, a duplicate and fruit on a counter.
+- **From testing step 14:** the lichen's pin was just off the beach (moved onto Praia de Lavadores),
+  the star fruit's moved inland, and random comments no longer ask "where exactly was this?" (every
+  sighting shows its location). A notification already seen in Activity still popped up on the
+  phone: opening Activity marks everything read and refreshes the badges through the poller, which
+  notified about anything newer than its bookmark without checking `read`. Now only unread ones
+  become phone notifications.
+- **Report notifications sum up:** two people reporting for different reasons became one merged
+  notification showing only the latest reason, so the first seemed lost. Each report (or change
+  of reason) now sends the whole picture, e.g. "reported by 2 people: spam or not a real
+  sighting, wrong category"; re-sending the same reason sends nothing.
+- **Known limit (not fixed, documented):** queued uploads belong to the phone, not the account.
+  They are sent with whoever is logged in when the connection returns, so switching accounts with
+  posts still queued would publish them under the other account. Storing the account with each
+  queued post (a new Room column) would fix it.
+
