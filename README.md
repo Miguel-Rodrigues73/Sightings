@@ -2,78 +2,47 @@
 
 A social app for nature field observations: an Android app (Kotlin, Jetpack Compose, MVVM)
 backed by Python microservices (FastAPI + PostgreSQL) behind an nginx gateway, orchestrated with
-Docker Compose. Full design: [docs/SPEC.md](docs/SPEC.md).
+Docker Compose.
 
 ```
-backend/    microservices, gateway, docker-compose.yml, seed script
+backend/    microservices, gateway, docker-compose.yml, seed and demo scripts
 android/    the Android Studio project (open THIS folder in Android Studio)
-docs/       specification (base for the report)
 ```
 
-## Status
+## Architecture
 
-| Step | State |
+Seven services, each in its own container, with its own PostgreSQL database (stats keeps none: it
+asks the others). The nginx gateway on port 8080 routes `/api/<service>/…` to the right one; when a
+service is stopped it answers with a JSON 503, and the app turns that into "temporarily unavailable"
+only where that service is needed.
+
+| Service | Responsibility |
 |---|---|
-| 1. Backend core (users, sightings, gateway) + app skeleton, feeds, offline cache | ✅ done, tested on device |
-| 2. Engagement (comments, 0–5 ratings, likes) + sighting detail, share, maps | ✅ done, tested on device |
-| 3. Profiles, follow/unfollow, followers/following, user search (now in Explore), edit profile | ✅ done, tested on device |
-| 4. Capture: camera, gallery import, GPS, compass, light, pressure, offline upload queue | ✅ done, tested on device |
-| 5. Favourite lists, delete own sightings, full-photo framing | ✅ done, tested on device |
-| 6. Messages, send a sighting to someone, notifications (inbox, badges, system notifications) | ✅ done, tested on device |
-| 7. Stats dashboard (stats-service + My statistics screen), demo script | ✅ done, tested on device |
-| 8. Landscape layout (side rail, scrolling filters, 2-column feed), profile photos | ✅ done, tested on device |
-| 9. Extras: Nearby sort ✅ · Discard ✅ · sound recordings ✅ · badges, slide-to-rate, no notification flooding ✅ · sightings map ✅ · wordmark, icon-only tabs, Map tab + Activity bell, locations for imported photos ✅ · help screen, people search in Explore ✅ · reporting sightings ✍ to test | in progress |
-| 10. Real demo photos, full reset, report, video | next |
+| users | Accounts, login (JWT), profiles, profile photos, following |
+| sightings | Sightings, photos and sounds, search, sorting, feeds, map areas |
+| engagement | Comments, 0–5 ratings, likes, reports |
+| lists | Favourite lists |
+| messages | Private chats and sightings sent to someone |
+| notifications | Each user's activity inbox |
+| stats | Statistics dashboard and badges |
 
-Demo walkthrough, including stopping services to show graceful degradation: [docs/DEMO.md](docs/DEMO.md).
+## Running it
 
-## Every work session
+### 1. Backend
 
-1. Docker Desktop open → in `backend/`: `docker compose up` (add `--build` when backend code changed)
-2. Plug in the phone → `& "C:\Android\SDK\platform-tools\adb.exe" reverse tcp:8080 tcp:8080`
-3. Android Studio → select the phone → Run ▶
-4. When something works: `git add .` → `git commit -m "..."` → `git push`
-
-The phone reaches the backend through the USB cable (`adb reverse`), configured by
-`sightings.baseUrl=http://localhost:8080/` in `android/local.properties` (not committed).
-Without that line the app uses `http://10.0.2.2:8080/` (the emulator's address for the laptop).
-
-### Resetting the demo data
-
-`docker compose down -v` wipes every database. Afterwards run `python scripts/seed.py` again,
-and on the phone clear the app's data (Settings → Apps → Sightings → Storage → Clear data) so
-no old cached sightings or old logins remain.
-
-## First-time setup (already done on the main laptop)
-
-### 1. Install
-
-- **Android Studio** (stable) → in the setup wizard accept the SDK. Then *Tools → SDK Manager*:
-  install **Android 15 (API 35)**. *Device Manager*: create a **Pixel** emulator with a
-  **Google Play** system image, API 34 or 35.
-- **Docker Desktop** → open it once and wait until it says it's running.
-- **Git**, and create an empty GitHub repository for the project.
-
-### 2. Start the backend
+Requires Docker Desktop.
 
 ```bash
 cd backend
 cp .env.example .env          # Windows PowerShell: copy .env.example .env
 # open .env and change the three values to any random strings
-docker compose up --build
+docker compose up -d --build
 ```
 
-First run downloads images and takes a few minutes. It's ready when the logs show
-`Uvicorn running on http://0.0.0.0:8000` for both `users` and `sightings`.
+The first run downloads images and takes a few minutes. `docker compose ps` should then show every
+service as healthy, and http://localhost:8080/health returns `{"status":"ok","service":"gateway"}`.
 
-Check it in a browser:
-
-- http://localhost:8080/health → `{"status":"ok","service":"gateway"}`
-- http://localhost:8080/api/categories → list of 7 categories
-- http://localhost:8080/api/engagement/x → JSON 503 (that service doesn't exist yet: this is
-  the graceful degradation working)
-
-### 3. Load demo data (second terminal)
+### 2. Demo data
 
 ```bash
 cd backend
@@ -92,55 +61,60 @@ To show notifications and chat with only one phone, act as another user from the
 
 ```bash
 python scripts/act_as.py rui.trails message tiago_wild "Did you see the egret?"
-python scripts/act_as.py rui.trails like 12
+python scripts/act_as.py rui.trails comment 12 "Great shot!"
 ```
 
 (`act_as.py --help` lists all actions: message, share, like, comment, follow, report.)
 
-### 4. Open the Android project
+### 3. Android app
 
-*File → Open* → select the **`android`** folder (not the repo root). Let Gradle sync finish.
-If Android Studio offers to upgrade the Android Gradle Plugin or libraries, **say no for now**.
+Open the **`android`** folder (not the repository root) in Android Studio and let Gradle sync.
+The app reads the server address from `sightings.baseUrl` in `android/local.properties` (not
+committed); without it, it uses `http://10.0.2.2:8080/`, the emulator's address for the laptop.
 
-### 5. Run
+- **Emulator:** nothing to configure, press **Run ▶**.
+- **Physical phone over USB:** add `sightings.baseUrl=http://localhost:8080/` to
+  `android/local.properties` and forward the port, then press **Run ▶**:
+  `adb reverse tcp:8080 tcp:8080`
+- **Physical phone over Wi-Fi:** use `sightings.baseUrl=http://<laptop-LAN-IP>:8080/` instead (same
+  network, firewall allowing port 8080).
 
-Start the emulator, press **Run ▶**. You should see the Popular feed with the seeded sightings.
+### Graceful degradation
 
-### 6. Test the day-1 flow
-
-- [ ] Feed shows the seeded sightings; pull down refreshes
-- [ ] Explore: search "buffalo", category chips, sort menu all change the list
-- [ ] Profile → Log in as `marta_fungi` → feed tab becomes **For you** (plants, fungi, people she follows)
-- [ ] Register a new account with some interests → lands on a personalised feed
-- [ ] Tap a sighting → detail with photo
-- [ ] **Airplane mode** → offline banner, feed still shows cached sightings, detail still opens
-- [ ] Rotate the phone on the feed → nothing is lost
-- [ ] Unit tests: right-click `feature/feed/src/test` → *Run Tests* → 3 green
-
-### 7. First commit
+Stop one service at a time and the rest of the app keeps working:
 
 ```bash
-git init && git add . && git commit -m "Day 0: backend services, gateway, Android skeleton"
-git remote add origin <your-repo-url> && git push -u origin main
+docker compose stop engagement     # comments, ratings and likes unavailable; statistics partial
+docker compose start engagement
 ```
 
-## If something fails
+### Resetting the demo data
 
-Send the **full** error text (the *Build* tab for Gradle, *Logcat* for crashes, or the terminal
-for Docker), not a summary.
+`docker compose down -v` wipes every database. Afterwards run `python scripts/seed.py` again,
+and on the phone clear the app's data (Settings → Apps → Sightings → Storage → Clear data) so
+no old cached sightings or old logins remain.
 
-| Symptom | Likely cause |
-|---|---|
-| Gradle sync fails on a plugin/library version | Studio and versions disagree; send the error, don't accept random upgrades |
-| App shows "Couldn't reach the server" | Backend not running, or not on port 8080 |
-| `CLEARTEXT communication not permitted` | You're running a release build; use the debug build |
-| Physical phone can't connect | Add `sightings.baseUrl=http://<laptop-LAN-IP>:8080/` to `android/local.properties`, same Wi-Fi network, firewall allows 8080 |
-| `docker compose` complains about `.env` | Step 2: copy `.env.example` to `.env` |
+## Tests
 
-## Running backend tests (optional)
+Backend (pytest, each service against a temporary SQLite database):
 
 ```bash
 cd backend && python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r services/sightings/requirements.txt bcrypt pytest
-cd services/users && PYTHONPATH=../..:. pytest -q && cd ../sightings && PYTHONPATH=../..:. pytest -q
+for f in services/*/requirements.txt; do pip install -r "$f"; done; pip install pytest
+for s in users sightings engagement lists messages notifications stats; do
+  (cd services/$s && PYTHONPATH=../..:. pytest -q)
+done
 ```
+
+Android (JVM unit tests for the ViewModels): from `android/`, run `./gradlew test`
+(Windows: `.\gradlew test`), or right-click a module's `src/test` folder → *Run Tests*.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| App shows "Couldn't reach the server" | Backend not running, or the `adb reverse` was lost (run it again) |
+| `CLEARTEXT communication not permitted` | A release build; use the debug build |
+| Physical phone can't connect over Wi-Fi | Wrong LAN IP in `local.properties`, different network, or the firewall blocks 8080 |
+| `docker compose` complains about `.env` | Copy `.env.example` to `.env` (step 1) |
+| Gradle sync fails on a plugin/library version | Keep the versions in the project; don't accept upgrade prompts |

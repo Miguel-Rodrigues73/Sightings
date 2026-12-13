@@ -37,6 +37,7 @@
     <string name="comments_title">Comments (%1$d)</string>
     <string name="comments_empty">No comments yet. Be the first!</string>
     <string name="comments_offline">Comments need an internet connection.</string>
+    <string name="comments_unavailable">Comments, ratings and likes can\'t be loaded right now. Try again in a moment.</string>
     <string name="comments_login">Log in to comment, rate and like</string>
     <string name="comment_hint">Add a comment</string>
     <string name="comment_hint_offline">Comments need a connection</string>

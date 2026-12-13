@@ -42,13 +42,20 @@ data class SightingDetailUiState(
     /** On mobile data the screen shows the thumbnail instead of the full photo. */
     val isMetered: Boolean = false,
     val error: ErrorKind? = null,
+    /** Why the ratings/likes summary or the comments couldn't be loaded (e.g. engagement-service is down). */
+    val engagementError: ErrorKind? = null,
+    val commentsError: ErrorKind? = null,
     val isDeleting: Boolean = false,
     /** Set once the sighting was deleted: the screen closes itself. */
     val isDeleted: Boolean = false,
 ) {
     val isLoggedIn: Boolean get() = currentUserId != null
     val isOwnSighting: Boolean get() = sighting != null && sighting.authorId == currentUserId
-    val canPostComment: Boolean get() = isLoggedIn && isOnline && commentDraft.isNotBlank() && !isPostingComment
+    /** Online, but engagement didn't answer: say so instead of showing empty or stale reactions. */
+    val engagementDown: Boolean get() = isOnline && engagementError != null
+    val commentsDown: Boolean get() = isOnline && commentsError != null
+    val canPostComment: Boolean
+        get() = isLoggedIn && isOnline && !commentsDown && commentDraft.isNotBlank() && !isPostingComment
 }
 
 /**
@@ -197,15 +204,17 @@ class SightingDetailViewModel(
     }
 
     private suspend fun loadEngagement() {
-        engagementRepository.summary(sightingId).onSuccess { engagement ->
-            _uiState.update { it.copy(engagement = engagement) }
-        }
+        engagementRepository.summary(sightingId)
+            .onSuccess { engagement -> _uiState.update { it.copy(engagement = engagement, engagementError = null) } }
+            .onFailure { e -> _uiState.update { it.copy(engagementError = e.errorKind) } }
     }
 
     private suspend fun loadComments() {
-        engagementRepository.comments(sightingId).onSuccess { comments ->
-            _uiState.update { it.copy(comments = comments, commentsLoaded = true) }
-        }
+        engagementRepository.comments(sightingId)
+            .onSuccess { comments ->
+                _uiState.update { it.copy(comments = comments, commentsLoaded = true, commentsError = null) }
+            }
+            .onFailure { e -> _uiState.update { it.copy(commentsError = e.errorKind) } }
     }
 
     companion object {

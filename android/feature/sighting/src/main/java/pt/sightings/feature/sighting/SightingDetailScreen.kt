@@ -255,7 +255,8 @@ private fun DetailContent(
                 engagement = state.engagement,
                 sighting = sighting,
                 isOwnSighting = state.isOwnSighting,
-                enabled = state.isOnline && !state.isUpdatingReaction,
+                enabled = state.isOnline && !state.isUpdatingReaction && !state.engagementDown,
+                available = !state.engagementDown,
                 onRate = onRate,
                 onRemoveRating = onRemoveRating,
                 onToggleLike = onToggleLike,
@@ -268,21 +269,26 @@ private fun DetailContent(
             item {
                 ReportButtonRow(
                     myReport = state.engagement?.myReport,
-                    enabled = state.isOnline && !state.isUpdatingReaction,
+                    enabled = state.isOnline && !state.isUpdatingReaction && !state.engagementDown,
                     onClick = { if (state.isLoggedIn) reporting = true else onLoginRequired() },
                 )
             }
         }
         item {
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+            // Without engagement's own count, the cached sighting's count beats an empty list.
+            val commentCount = state.engagement?.commentCount
+                ?: if (state.commentsLoaded) state.comments.size else sighting.commentCount
             Text(
-                stringResource(R.string.comments_title, state.engagement?.commentCount ?: state.comments.size),
+                stringResource(R.string.comments_title, commentCount),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
             )
         }
         if (!state.isOnline && !state.commentsLoaded) {
             item { Hint(stringResource(R.string.comments_offline)) }
+        } else if (state.commentsDown || state.engagementDown) {
+            item { Hint(stringResource(R.string.comments_unavailable)) }
         } else if (state.commentsLoaded && state.comments.isEmpty()) {
             item { Hint(stringResource(R.string.comments_empty)) }
         }
@@ -375,6 +381,7 @@ private fun Reactions(
     sighting: Sighting,
     isOwnSighting: Boolean,
     enabled: Boolean,
+    available: Boolean,
     onRate: (Int) -> Unit,
     onRemoveRating: () -> Unit,
     onToggleLike: () -> Unit,
@@ -416,6 +423,8 @@ private fun Reactions(
                 when {
                     isOwnSighting -> stringResource(R.string.rating_own)
                     myRating != null -> stringResource(R.string.rating_yours, myRating)
+                    // Rating can't be sent right now, so don't invite it.
+                    !available -> views
                     else -> stringResource(R.string.rating_hint, views)
                 },
                 style = MaterialTheme.typography.labelMedium,
@@ -558,7 +567,7 @@ private fun FieldData(sighting: Sighting, onOpenMap: (Sighting) -> Unit) {
                 }
             }
             sighting.headingDeg?.let { heading ->
-                DataRow(R.string.field_heading, stringResource(R.string.heading_value, heading.toInt(), compassPoint(heading)))
+                DataRow(R.string.field_heading, stringResource(R.string.heading_value, heading.roundToInt() % 360, compassPoint(heading)))
             }
             sighting.lightLux?.let { lux ->
                 DataRow(R.string.field_light, String.format(Locale.getDefault(), "%,.0f lx", lux))
@@ -635,7 +644,7 @@ private fun CommentInput(
             placeholder = {
                 Text(stringResource(if (state.isOnline) R.string.comment_hint else R.string.comment_hint_offline))
             },
-            enabled = state.isOnline,
+            enabled = state.isOnline && !state.commentsDown,
             maxLines = 4,
             modifier = Modifier.weight(1f),
         )
