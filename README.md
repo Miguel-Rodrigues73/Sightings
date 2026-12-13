@@ -72,9 +72,9 @@ Open the **`android`** folder (not the repository root) in Android Studio and le
 The app reads the server address from `sightings.baseUrl` in `android/local.properties` (not
 committed); without it, it uses `http://10.0.2.2:8080/`, the emulator's address for the laptop.
 
-- **Emulator:** nothing to configure, press **Run ▶**.
+- **Emulator:** nothing to configure, press **Run**.
 - **Physical phone over USB:** add `sightings.baseUrl=http://localhost:8080/` to
-  `android/local.properties` and forward the port, then press **Run ▶**:
+  `android/local.properties` and forward the port, then press **Run**:
   `adb reverse tcp:8080 tcp:8080`
 - **Physical phone over Wi-Fi:** use `sightings.baseUrl=http://<laptop-LAN-IP>:8080/` instead (same
   network, firewall allowing port 8080).
